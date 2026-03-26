@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ISRA Live Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+    <div class="glass-container">
+        <header>
+            <h1>Intelligent Software Removal Agent</h1>
+            <p>Live Native Execution Console</p>
+        </header>
+
+        <!-- Metric Cards -->
+        <div class="metrics-grid">
+            <div class="metric-card">
+                <h4>Total Discovered Assets</h4>
+                <div id="metric-total" class="metric-value">0</div>
+            </div>
+            <div class="metric-card">
+                <h4>Hard-Blocked Cores</h4>
+                <div id="metric-protected" class="metric-value dangerous">0</div>
+            </div>
+            <div class="metric-card">
+                <h4>High Risk Vectors</h4>
+                <div id="metric-high" class="metric-value warning">0</div>
+            </div>
+        </div>
+
+        <!-- Toolbar (Filters) -->
+        <div class="toolbar" style="display:flex; justify-content:space-between; margin-bottom: 2rem;">
+            <input type="text" id="inventory-search" placeholder="Filter inventory..." style="padding: 0.8rem 1.2rem; border-radius: 8px; background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.1); color: white; width: 300px; font-family: inherit;">
+            <div style="display:flex; gap: 1rem;">
+                <button id="btn-purge-global" class="btn danger" style="box-shadow: 0 4px 14px rgba(239, 68, 68, 0.4);">Annihilate System Orphans</button>
+                <button id="btn-refresh" class="btn info">Execute System Sweep</button>
+            </div>
+        </div>
+
+        <!-- Inventory Data Grid -->
+        <div class="inventory-table-container">
+            <table class="inventory-table" id="inventory-table">
+                <thead>
+                    <tr>
+                        <th>Asset Name</th>
+                        <th>Telemetry Source</th>
+                        <th>Threat Vector</th>
+                        <th>Policy Decision</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody id="inventory-body">
+                    <tr><td colspan="5" style="text-align:center; padding: 3rem; color: var(--text-muted);">Awaiting global intelligence sweep...</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div id="status-panel" class="status-panel hidden" style="margin-top: 2rem;">
+            <span id="status-text"></span>
+        </div>
+
+        <!-- Expanded Card Grid -->
+        <div class="grid hidden" id="artifact-grid" style="margin-top: 2rem;">
+        </div>
+    </div>
+    <script src="/static/app.js"></script>
+</body>
+</html>
