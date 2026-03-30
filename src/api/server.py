@@ -89,6 +89,33 @@ _IS_PRODUCTION = bool(
     os.environ.get("ISRA_PRODUCTION") or os.environ.get("NODE_ENV") == "production"
 )
 
+
+def _parse_iso_timestamp(value: Optional[str]) -> Optional[datetime]:
+    if not value:
+        return None
+    try:
+        normalized = value.replace("Z", "+00:00")
+        return datetime.fromisoformat(normalized)
+    except ValueError:
+        return None
+
+
+def _inventory_refresh_pending(endpoint_row: Optional[Dict[str, Any]]) -> bool:
+    if not endpoint_row:
+        return False
+
+    requested_at = _parse_iso_timestamp(endpoint_row.get("last_sync_requested_at"))
+    if requested_at is None:
+        return False
+
+    started_at = _parse_iso_timestamp(endpoint_row.get("last_sync_started_at"))
+    completed_at = _parse_iso_timestamp(endpoint_row.get("last_sync_completed_at"))
+    latest_handled = max(
+        [timestamp for timestamp in (started_at, completed_at) if timestamp is not None],
+        default=None,
+    )
+    return latest_handled is None or latest_handled < requested_at
+
 if _USING_DEV_TOKENS:
     _level = logging.CRITICAL if _IS_PRODUCTION else logging.WARNING
     logger.log(
@@ -224,9 +251,80 @@ class ControlPlaneStore:
             return cached
 
         rows = self._fetch_all(
-            "/rest/v1/endpoints?select=id,hostname,os_info,status,artifact_count,created_at,last_seen&order=last_seen.desc",
+            "/rest/v1/endpoints"
+            "?select=id,hostname,os_info,status,artifact_count,created_at,last_seen,"
+            "last_sync_requested_at,last_sync_started_at,last_sync_completed_at,last_sync_status,"
+            "last_sync_artifact_count,last_sync_error,sync_interval_seconds"
+            "&order=last_seen.desc",
         )
         return self._cache_set("endpoints", rows)
+
+    def get_endpoint(self, endpoint_id: str) -> Optional[Dict[str, Any]]:
+        rows = self._request(
+            "GET",
+            "/rest/v1/endpoints"
+            "?select=id,hostname,os_info,status,artifact_count,created_at,last_seen,"
+            "last_sync_requested_at,last_sync_started_at,last_sync_completed_at,last_sync_status,"
+            "last_sync_artifact_count,last_sync_error,sync_interval_seconds"
+            f"&id=eq.{self._quoted(endpoint_id)}&limit=1",
+        ).json()
+        return rows[0] if rows else None
+
+    def request_inventory_refresh(self, endpoint_id: Optional[str] = None) -> int:
+        now = datetime.utcnow().isoformat()
+
+        if endpoint_id:
+            endpoint_row = self.get_endpoint(endpoint_id)
+            target_ids = [endpoint_id] if endpoint_row else []
+        else:
+            target_ids = [
+                row["id"]
+                for row in self._fetch_all("/rest/v1/endpoints?select=id&status=eq.online")
+                if row.get("id")
+            ]
+
+        if not target_ids:
+            return 0
+
+        chunk_size = 100
+        for start in range(0, len(target_ids), chunk_size):
+            chunk = target_ids[start : start + chunk_size]
+            joined_ids = ",".join(self._quoted(row_id) for row_id in chunk)
+            self._request(
+                "PATCH",
+                f"/rest/v1/endpoints?id=in.({joined_ids})",
+                json_body={
+                    "last_sync_requested_at": now,
+                    "last_sync_error": None,
+                },
+                prefer="return=minimal",
+            )
+
+        self._cache_invalidate("endpoints")
+        return len(target_ids)
+
+    def worker_snapshots_from_endpoints(self, endpoints: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        snapshots: List[Dict[str, Any]] = []
+        for endpoint in endpoints:
+            endpoint_id = endpoint.get("id")
+            hostname = endpoint.get("hostname")
+            if not endpoint_id or not hostname:
+                continue
+            snapshots.append(
+                {
+                    "endpoint_id": endpoint_id,
+                    "hostname": hostname,
+                    "in_progress": endpoint.get("last_sync_status") == "running",
+                    "last_sync_started_at": endpoint.get("last_sync_started_at"),
+                    "last_sync_completed_at": endpoint.get("last_sync_completed_at"),
+                    "last_sync_status": endpoint.get("last_sync_status") or "idle",
+                    "last_sync_artifact_count": endpoint.get("last_sync_artifact_count"),
+                    "last_sync_error": endpoint.get("last_sync_error"),
+                    "last_sync_requested_at": endpoint.get("last_sync_requested_at"),
+                    "sync_interval_seconds": endpoint.get("sync_interval_seconds"),
+                }
+            )
+        return snapshots
 
     def list_jobs(self) -> List[Dict[str, Any]]:
         cached = self._cache_get("jobs", self.jobs_cache_ttl)
@@ -993,6 +1091,12 @@ class AgentHeartbeatRequest(BaseModel):
     hostname: str
     os_info: str
     status: str = "online"
+    last_sync_started_at: Optional[str] = None
+    last_sync_completed_at: Optional[str] = None
+    last_sync_status: Optional[str] = None
+    last_sync_artifact_count: Optional[int] = None
+    last_sync_error: Optional[str] = None
+    sync_interval_seconds: Optional[int] = None
 
 
 class ArtifactRecord(BaseModel):
@@ -1056,7 +1160,10 @@ def control_snapshot(request: Request):
         inventory = f_inventory.result()
         endpoints = f_endpoints.result()
         jobs = f_jobs.result()
-        workers = [w.snapshot_status() for w in f_workers.result()]
+        workers = _merge_worker_snapshots(
+            endpoints,
+            [w.snapshot_status() for w in f_workers.result()],
+        )
     return {
         "artifacts": inventory,
         "endpoints": endpoints,
@@ -1074,16 +1181,34 @@ def _get_sync_workers():
         return []
 
 
+def _merge_worker_snapshots(endpoints: List[Dict[str, Any]], live_workers: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    merged = {
+        worker["endpoint_id"]: worker
+        for worker in control_plane_store.worker_snapshots_from_endpoints(endpoints)
+        if worker.get("endpoint_id")
+    }
+    for worker in live_workers:
+        endpoint_id = worker.get("endpoint_id")
+        if endpoint_id:
+            merged[endpoint_id] = worker
+    return list(merged.values())
+
+
 @app.get("/api/control/inventory/status")
 def control_inventory_status(request: Request):
     _require_control_plane_role(request, "viewer")
-    workers = [worker.snapshot_status() for worker in _get_sync_workers()]
+    endpoints = control_plane_store.list_endpoints()
+    workers = _merge_worker_snapshots(
+        endpoints,
+        [worker.snapshot_status() for worker in _get_sync_workers()],
+    )
     return {"workers": workers}
 
 
 @app.post("/api/control/inventory/refresh")
 def control_inventory_refresh(payload: ControlPlaneInventoryRefreshRequest, request: Request):
     _require_control_plane_role(request, "operator")
+    requested = control_plane_store.request_inventory_refresh(payload.endpoint_id)
     workers = _get_sync_workers()
     if payload.endpoint_id:
         workers = [worker for worker in workers if worker.machine_id == payload.endpoint_id]
@@ -1093,7 +1218,7 @@ def control_inventory_refresh(payload: ControlPlaneInventoryRefreshRequest, requ
 
     return {
         "status": "accepted",
-        "requested": len(workers),
+        "requested": max(requested, len(workers)),
         "endpoint_id": payload.endpoint_id,
     }
 
@@ -1166,16 +1291,32 @@ def control_enqueue_removal(payload: ControlPlaneRemovalRequest, request: Reques
 @app.post("/api/control/agent/heartbeat")
 def control_agent_heartbeat(payload: AgentHeartbeatRequest, request: Request):
     _require_agent_key(request)
-    control_plane_store.upsert_endpoint(
-        {
-            "id": payload.endpoint_id,
-            "hostname": payload.hostname,
-            "os_info": payload.os_info,
-            "status": payload.status,
-            "last_seen": datetime.utcnow().isoformat(),
-        }
-    )
-    return {"status": "ok"}
+    endpoint_payload: Dict[str, Any] = {
+        "id": payload.endpoint_id,
+        "hostname": payload.hostname,
+        "os_info": payload.os_info,
+        "status": payload.status,
+        "last_seen": datetime.utcnow().isoformat(),
+    }
+    for key in (
+        "last_sync_started_at",
+        "last_sync_completed_at",
+        "last_sync_status",
+        "last_sync_artifact_count",
+        "last_sync_error",
+        "sync_interval_seconds",
+    ):
+        value = getattr(payload, key)
+        if value is not None:
+            endpoint_payload[key] = value
+
+    control_plane_store.upsert_endpoint(endpoint_payload)
+    endpoint_row = control_plane_store.get_endpoint(payload.endpoint_id)
+    return {
+        "status": "ok",
+        "last_sync_requested_at": endpoint_row.get("last_sync_requested_at") if endpoint_row else None,
+        "inventory_refresh_pending": _inventory_refresh_pending(endpoint_row),
+    }
 
 
 @app.post("/api/control/agent/inventory")

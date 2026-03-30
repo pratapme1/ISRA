@@ -35,6 +35,7 @@ class ControlPlaneSyncWorker:
         self.last_sync_artifact_count = 0
         self.last_sync_error = None
         self.last_sync_requested_at = datetime.utcnow().isoformat()
+        self.last_remote_refresh_requested_at = None
 
     def _get_or_create_machine_id(self):
         # Priority chain: configured path → XDG_DATA_HOME → home dir → in-memory
@@ -132,15 +133,40 @@ class ControlPlaneSyncWorker:
             json=body,
         )
 
-    def _register_endpoint(self):
+    def _send_heartbeat(self, **extra_fields):
         payload = {
             "id": self.machine_id,
             "hostname": self.hostname,
             "os_info": "Linux x86_64",
             "status": "online",
+            "sync_interval_seconds": self.sync_interval_seconds,
         }
+        payload.update({key: value for key, value in extra_fields.items() if value is not None})
         response = self._safe_request("POST", "/api/control/agent/heartbeat", json=payload)
-        return bool(response and response.status_code == 200)
+        if not response or response.status_code != 200:
+            return None
+        try:
+            return response.json()
+        except ValueError:
+            return {"status": "ok"}
+
+    def _register_endpoint(self):
+        return bool(self._send_heartbeat())
+
+    def _poll_remote_refresh_request(self):
+        heartbeat = self._send_heartbeat()
+        if not heartbeat:
+            return
+
+        requested_at = heartbeat.get("last_sync_requested_at")
+        if not requested_at or not heartbeat.get("inventory_refresh_pending"):
+            return
+        if self.last_remote_refresh_requested_at and str(requested_at) <= self.last_remote_refresh_requested_at:
+            return
+
+        self.last_remote_refresh_requested_at = str(requested_at)
+        print(f"[SYNC] Remote inventory refresh requested at {requested_at}.")
+        self.request_inventory_sync()
 
     def request_inventory_sync(self):
         self.last_sync_requested_at = datetime.utcnow().isoformat()
@@ -174,6 +200,11 @@ class ControlPlaneSyncWorker:
             self.last_sync_started_at = datetime.utcnow().isoformat()
             self.last_sync_status = "running"
             self.last_sync_error = None
+            self._send_heartbeat(
+                last_sync_started_at=self.last_sync_started_at,
+                last_sync_status=self.last_sync_status,
+                last_sync_error=None,
+            )
             print(f"[SYNC] Starting inventory scan for endpoint {self.machine_id}...")
             artifacts = self._build_snapshot()
             self.last_sync_artifact_count = len(artifacts)
@@ -192,10 +223,22 @@ class ControlPlaneSyncWorker:
                 self.last_sync_error = "Inventory sync failed."
                 print("[SYNC] Inventory sync failed.")
             self.last_sync_completed_at = datetime.utcnow().isoformat()
+            self._send_heartbeat(
+                last_sync_completed_at=self.last_sync_completed_at,
+                last_sync_status=self.last_sync_status,
+                last_sync_artifact_count=self.last_sync_artifact_count,
+                last_sync_error=self.last_sync_error,
+            )
         except Exception as error:
             self.last_sync_status = "failed"
             self.last_sync_error = str(error)
             self.last_sync_completed_at = datetime.utcnow().isoformat()
+            self._send_heartbeat(
+                last_sync_completed_at=self.last_sync_completed_at,
+                last_sync_status=self.last_sync_status,
+                last_sync_artifact_count=self.last_sync_artifact_count,
+                last_sync_error=self.last_sync_error,
+            )
             raise
         finally:
             self.sync_lock.release()
@@ -221,6 +264,7 @@ class ControlPlaneSyncWorker:
 
         while True:
             try:
+                self._poll_remote_refresh_request()
                 response = self._safe_request(
                     "POST",
                     "/api/control/agent/tasks/claim",

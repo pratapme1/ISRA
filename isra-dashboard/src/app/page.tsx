@@ -2,19 +2,16 @@
 
 import { AlertTriangle } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
-import { useDeferredValue, useMemo, useRef, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import { fetchControlJson, inventoryTaskKey, taskStillAppliesToItem } from "./lib/utils";
 import type {
   AppStatusFilter,
   ControlPlaneSnapshot,
-  EndpointRecord,
   InventoryCard,
   InventoryItem,
   JobRecord,
   NavTab,
   SortMode,
-  ThemeMode,
-  WorkerScanStatus,
 } from "./types";
 import { useTheme } from "./hooks/useTheme";
 import { useSnapshot } from "./hooks/useSnapshot";
@@ -109,7 +106,7 @@ export default function Dashboard() {
           totalSizeBytes: [parent, ...children].reduce((sum, item) => sum + (item.size_bytes || 0), 0),
         } satisfies InventoryCard;
       });
-  }, [childrenByOwner, endpointById, inventory]);
+  }, [childrenByOwner, endpointById, inventory, succeededJobKeys]);
 
   const relevantJobsByCard = useMemo(() => {
     const map = new Map<string, JobRecord>();

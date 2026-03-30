@@ -18,7 +18,6 @@ export function useJobEvents(job: JobRecord | null, enabled: boolean) {
 
   const persistedEvents = useMemo(
     () => (optimistic ? buildOptimisticEvents(job) : parsePersistedEvents(job)),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [job, optimistic],
   );
 

@@ -13,6 +13,13 @@ CREATE TABLE IF NOT EXISTS isra.endpoints (
     status TEXT DEFAULT 'online',
     last_seen TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
     artifact_count INTEGER DEFAULT 0,
+    last_sync_requested_at TIMESTAMP WITH TIME ZONE,
+    last_sync_started_at TIMESTAMP WITH TIME ZONE,
+    last_sync_completed_at TIMESTAMP WITH TIME ZONE,
+    last_sync_status TEXT DEFAULT 'idle',
+    last_sync_artifact_count INTEGER DEFAULT 0,
+    last_sync_error TEXT,
+    sync_interval_seconds INTEGER,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
@@ -20,7 +27,16 @@ ALTER TABLE isra.endpoints ADD COLUMN IF NOT EXISTS ip_address TEXT;
 ALTER TABLE isra.endpoints ADD COLUMN IF NOT EXISTS status TEXT DEFAULT 'online';
 ALTER TABLE isra.endpoints ADD COLUMN IF NOT EXISTS last_seen TIMESTAMP WITH TIME ZONE DEFAULT NOW();
 ALTER TABLE isra.endpoints ADD COLUMN IF NOT EXISTS artifact_count INTEGER DEFAULT 0;
+ALTER TABLE isra.endpoints ADD COLUMN IF NOT EXISTS last_sync_requested_at TIMESTAMP WITH TIME ZONE;
+ALTER TABLE isra.endpoints ADD COLUMN IF NOT EXISTS last_sync_started_at TIMESTAMP WITH TIME ZONE;
+ALTER TABLE isra.endpoints ADD COLUMN IF NOT EXISTS last_sync_completed_at TIMESTAMP WITH TIME ZONE;
+ALTER TABLE isra.endpoints ADD COLUMN IF NOT EXISTS last_sync_status TEXT DEFAULT 'idle';
+ALTER TABLE isra.endpoints ADD COLUMN IF NOT EXISTS last_sync_artifact_count INTEGER DEFAULT 0;
+ALTER TABLE isra.endpoints ADD COLUMN IF NOT EXISTS last_sync_error TEXT;
+ALTER TABLE isra.endpoints ADD COLUMN IF NOT EXISTS sync_interval_seconds INTEGER;
 ALTER TABLE isra.endpoints ADD COLUMN IF NOT EXISTS created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW();
+UPDATE isra.endpoints SET last_sync_status = 'idle' WHERE last_sync_status IS NULL;
+UPDATE isra.endpoints SET last_sync_artifact_count = 0 WHERE last_sync_artifact_count IS NULL;
 ALTER TABLE isra.endpoints DROP CONSTRAINT IF EXISTS endpoints_hostname_key;
 CREATE INDEX IF NOT EXISTS idx_endpoints_hostname ON isra.endpoints(hostname);
 
