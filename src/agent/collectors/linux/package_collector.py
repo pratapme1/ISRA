@@ -10,9 +10,9 @@ class LinuxPackageCollector(Collector):
         return "linux_package_collector"
 
     def is_available(self) -> bool:
-        """Check if dpkg or rpm are available on this system."""
+        """Check if dpkg, rpm, or pacman are available on this system."""
         for path in os.environ.get("PATH", "").split(os.pathsep):
-            if os.path.exists(os.path.join(path, "dpkg")) or os.path.exists(os.path.join(path, "rpm")):
+            if os.path.exists(os.path.join(path, "dpkg")) or os.path.exists(os.path.join(path, "rpm")) or os.path.exists(os.path.join(path, "pacman")):
                 return True
         return False
 
@@ -37,6 +37,16 @@ class LinuxPackageCollector(Collector):
                 
         if rpm_path:
             records.extend(self._collect_rpm(rpm_path))
+
+        pacman_path = ""
+        for path in os.environ.get("PATH", "").split(os.pathsep):
+            check_path = os.path.join(path, "pacman")
+            if os.path.exists(check_path):
+                pacman_path = check_path
+                break
+                
+        if pacman_path:
+            records.extend(self._collect_pacman(pacman_path))
 
         return records
 
@@ -67,7 +77,7 @@ class LinuxPackageCollector(Collector):
                         raw_name=package,
                         raw_version=version,
                         raw_path=None,
-                        install_type_hint="package_managed",
+                        install_type_hint="apt_package",
                         raw_metadata={
                             "status": status,
                             "installed_size_kb": size,
@@ -104,11 +114,43 @@ class LinuxPackageCollector(Collector):
                         raw_name=package,
                         raw_version=version,
                         raw_path=None,
-                        install_type_hint="package_managed",
+                        install_type_hint="rpm_package",
                         raw_metadata={
                             "installed_size_bytes": size,
                             "packager": packager,
                             "install_time": install_time
+                        },
+                        collected_at=datetime.utcnow()
+                    )
+                    records.append(record)
+        except Exception:
+            pass
+        return records
+
+    def _collect_pacman(self, pacman_path: str) -> List[RawDiscoveryRecord]:
+        records = []
+        try:
+            result = subprocess.run(
+                [pacman_path, "-Q"],
+                capture_output=True, text=True, check=True
+            )
+            for line in result.stdout.strip().split('\n'):
+                if not line.strip(): continue
+                parts = line.split(' ')
+                if len(parts) >= 2:
+                    package = parts[0]
+                    version = parts[1]
+                    
+                    record = RawDiscoveryRecord(
+                        collector_id=self.collector_id(),
+                        device_id="local",
+                        platform="linux",
+                        raw_name=package,
+                        raw_version=version,
+                        raw_path=None,
+                        install_type_hint="pacman_package",
+                        raw_metadata={
+                            "status": "installed"
                         },
                         collected_at=datetime.utcnow()
                     )

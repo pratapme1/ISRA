@@ -1,0 +1,22 @@
+[Unit]
+Description=ISRA Enterprise Dashboard (Next.js)
+After=network.target isra-agent.service
+Wants=isra-agent.service
+
+[Service]
+Type=simple
+User=isra
+WorkingDirectory=/opt/isra/isra-dashboard
+EnvironmentFile=/opt/isra/.env
+ExecStart=/usr/bin/npm run start
+Restart=always
+RestartSec=10
+TimeoutStopSec=20
+KillMode=control-group
+Environment=NODE_ENV=production
+Environment=PORT=3000
+StandardOutput=append:/var/log/isra-dashboard.log
+StandardError=append:/var/log/isra-dashboard.err
+
+[Install]
+WantedBy=multi-user.target

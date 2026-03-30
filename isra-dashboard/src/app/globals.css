@@ -1,0 +1,139 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #f3f5f9;
+  --bg-accent: radial-gradient(circle at top left, rgba(25, 118, 210, 0.12), transparent 32%),
+    radial-gradient(circle at top right, rgba(47, 172, 196, 0.12), transparent 28%),
+    linear-gradient(180deg, #f8fafc 0%, #eef3f8 100%);
+  --surface: rgba(255, 255, 255, 0.88);
+  --surface-strong: rgba(255, 255, 255, 0.96);
+  --surface-muted: rgba(242, 246, 251, 0.92);
+  --surface-inset: rgba(228, 235, 243, 0.9);
+  --border: rgba(18, 30, 46, 0.08);
+  --border-strong: rgba(18, 30, 46, 0.14);
+  --text: #111827;
+  --text-muted: #5b6472;
+  --text-faint: #8a93a4;
+  --brand: #0f6fff;
+  --brand-soft: rgba(15, 111, 255, 0.12);
+  --success: #0f9f6e;
+  --success-soft: rgba(15, 159, 110, 0.12);
+  --warning: #c97a10;
+  --warning-soft: rgba(201, 122, 16, 0.14);
+  --danger: #c2415d;
+  --danger-soft: rgba(194, 65, 93, 0.14);
+  --shadow-sm: 0 10px 30px rgba(15, 23, 42, 0.06);
+  --shadow-lg: 0 22px 60px rgba(15, 23, 42, 0.12);
+}
+
+[data-theme="dark"] {
+  --bg: #0b1020;
+  --bg-accent: radial-gradient(circle at top left, rgba(37, 99, 235, 0.18), transparent 28%),
+    radial-gradient(circle at top right, rgba(56, 189, 248, 0.16), transparent 24%),
+    linear-gradient(180deg, #0b1020 0%, #09111a 100%);
+  --surface: rgba(12, 18, 31, 0.88);
+  --surface-strong: rgba(16, 23, 38, 0.95);
+  --surface-muted: rgba(20, 28, 44, 0.92);
+  --surface-inset: rgba(7, 12, 22, 0.92);
+  --border: rgba(148, 163, 184, 0.14);
+  --border-strong: rgba(148, 163, 184, 0.24);
+  --text: #f4f7fb;
+  --text-muted: #a2aec0;
+  --text-faint: #718198;
+  --brand: #6aa6ff;
+  --brand-soft: rgba(106, 166, 255, 0.16);
+  --success: #3dd598;
+  --success-soft: rgba(61, 213, 152, 0.16);
+  --warning: #ffb454;
+  --warning-soft: rgba(255, 180, 84, 0.16);
+  --danger: #ff7b98;
+  --danger-soft: rgba(255, 123, 152, 0.16);
+  --shadow-sm: 0 12px 30px rgba(2, 6, 23, 0.26);
+  --shadow-lg: 0 26px 70px rgba(2, 6, 23, 0.42);
+}
+
+@theme inline {
+  --color-background: var(--bg);
+  --color-foreground: var(--text);
+  --color-surface: var(--surface);
+  --color-surfaceStrong: var(--surface-strong);
+  --color-surfaceMuted: var(--surface-muted);
+  --color-surfaceInset: var(--surface-inset);
+  --color-border: var(--border);
+  --color-borderStrong: var(--border-strong);
+  --color-textMuted: var(--text-muted);
+  --color-textFaint: var(--text-faint);
+  --color-brand: var(--brand);
+  --color-brandSoft: var(--brand-soft);
+  --color-success: var(--success);
+  --color-successSoft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warningSoft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-dangerSoft: var(--danger-soft);
+  --font-sans: var(--font-geist-sans), sans-serif;
+  --font-mono: var(--font-geist-mono), monospace;
+}
+
+html {
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+body {
+  min-height: 100vh;
+  background: var(--bg-accent);
+  color: var(--text);
+  font-family: var(--font-sans);
+}
+
+* {
+  border-color: var(--border);
+}
+
+::selection {
+  background: var(--brand);
+  color: white;
+}
+
+@layer utilities {
+  .surface-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-sm);
+    backdrop-filter: blur(18px);
+  }
+
+  .surface-card-strong {
+    background: var(--surface-strong);
+    border: 1px solid var(--border-strong);
+    box-shadow: var(--shadow-lg);
+    backdrop-filter: blur(22px);
+  }
+
+  .surface-muted {
+    background: var(--surface-muted);
+    border: 1px solid var(--border);
+  }
+
+  .text-muted {
+    color: var(--text-muted);
+  }
+
+  .text-faint {
+    color: var(--text-faint);
+  }
+
+  .ring-brand {
+    box-shadow: 0 0 0 1px var(--brand-soft);
+  }
+
+  .bg-grid {
+    background-image: linear-gradient(to right, rgba(127, 140, 161, 0.07) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(127, 140, 161, 0.07) 1px, transparent 1px);
+    background-size: 32px 32px;
+  }
+}

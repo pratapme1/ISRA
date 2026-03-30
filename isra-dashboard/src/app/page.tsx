@@ -1,0 +1,409 @@
+"use client";
+
+import { AlertTriangle } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
+import { startTransition, useDeferredValue, useMemo, useRef, useState } from "react";
+import { fetchControlJson, inventoryTaskKey, taskStillAppliesToItem } from "./lib/utils";
+import type {
+  AppStatusFilter,
+  ControlPlaneSnapshot,
+  EndpointRecord,
+  InventoryCard,
+  InventoryItem,
+  JobRecord,
+  NavTab,
+  SortMode,
+  ThemeMode,
+  WorkerScanStatus,
+} from "./types";
+import { useTheme } from "./hooks/useTheme";
+import { useSnapshot } from "./hooks/useSnapshot";
+import { useSupabaseRealtime } from "./hooks/useSupabaseRealtime";
+import { ErrorBoundary } from "./components/ErrorBoundary";
+import { Header } from "./components/Header";
+import { Sidebar } from "./components/Sidebar";
+import { AppsView } from "./components/AppsView";
+import { FleetView } from "./components/FleetView";
+import { LogsView } from "./components/LogsView";
+
+export default function Dashboard() {
+  const [activeTab, setActiveTab] = useState<NavTab>("Apps");
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<AppStatusFilter>("All");
+  const [sortMode, setSortMode] = useState<SortMode>("Recent");
+  const [queueingKeys, setQueueingKeys] = useState<string[]>([]);
+  const [expandedCards, setExpandedCards] = useState<string[]>([]);
+  const [expandedLogs, setExpandedLogs] = useState<string[]>([]);
+  const [scanTriggering, setScanTriggering] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const { themeMode, setThemeMode } = useTheme();
+  const deferredSearch = useDeferredValue(search);
+  const queueingKeySet = useMemo(() => new Set(queueingKeys), [queueingKeys]);
+
+  const [jobs, setJobs] = useState<JobRecord[]>([]);
+  const upsertJob = (job: JobRecord) =>
+    setJobs((current) => [job, ...current.filter((entry) => entry.id !== job.id)]);
+
+  const activeJobCount = useMemo(
+    () => jobs.filter((job) => ["pending", "executing"].includes(job.status)).length + queueingKeys.length,
+    [jobs, queueingKeys],
+  );
+
+  const { inventory, endpoints, workers, loading, error: snapshotError, refreshRef } = useSnapshot({
+    activeJobCount,
+    onSnapshot: (snapshot) => {
+      startTransition(() => {
+        setJobs(snapshot.jobs || []);
+      });
+    },
+  });
+
+  useSupabaseRealtime((updated) => {
+    upsertJob(updated);
+  });
+
+  const endpointById = useMemo(
+    () => new Map(endpoints.map((endpoint) => [endpoint.id, endpoint])),
+    [endpoints],
+  );
+  const primaryWorker = useMemo(() => workers[0] || null, [workers]);
+
+  const childrenByOwner = useMemo(() => {
+    const map = new Map<string, InventoryItem[]>();
+    for (const item of inventory) {
+      if (!item.owner_artifact_id) continue;
+      const children = map.get(item.owner_artifact_id) || [];
+      children.push(item);
+      map.set(item.owner_artifact_id, children);
+    }
+    return map;
+  }, [inventory]);
+
+  const succeededJobKeys = useMemo(() => {
+    const keys = new Set<string>();
+    for (const job of jobs) {
+      if (job.status !== "succeeded") continue;
+      if (job.artifact_id) keys.add(`${job.endpoint_id}:${job.artifact_id}`);
+      if (job.artifact_name) keys.add(`${job.endpoint_id}:name:${job.artifact_name}`);
+    }
+    return keys;
+  }, [jobs]);
+
+  const cards = useMemo(() => {
+    return inventory
+      .filter((item) => {
+        if (item.owner_artifact_id) return false;
+        if (item.status === "removed") return false;
+        if (succeededJobKeys.has(`${item.endpoint_id}:${item.artifact_id}`)) return false;
+        if (succeededJobKeys.has(`${item.endpoint_id}:name:${item.name}`)) return false;
+        return true;
+      })
+      .map((parent) => {
+        const children = [...(childrenByOwner.get(parent.artifact_id) || [])].sort((left, right) =>
+          left.name.localeCompare(right.name),
+        );
+        return {
+          parent,
+          children,
+          endpoint: endpointById.get(parent.endpoint_id),
+          totalSizeBytes: [parent, ...children].reduce((sum, item) => sum + (item.size_bytes || 0), 0),
+        } satisfies InventoryCard;
+      });
+  }, [childrenByOwner, endpointById, inventory]);
+
+  const relevantJobsByCard = useMemo(() => {
+    const map = new Map<string, JobRecord>();
+    for (const card of cards) {
+      const job = jobs.find((entry) => {
+        if (entry.endpoint_id !== card.parent.endpoint_id) return false;
+        const matchesArtifact =
+          Boolean(entry.artifact_id) && entry.artifact_id === card.parent.artifact_id;
+        const matchesName = entry.artifact_name === card.parent.name;
+        if (!matchesArtifact && !matchesName) return false;
+        return taskStillAppliesToItem(card.parent, entry);
+      });
+      if (job) map.set(card.parent.artifact_id, job);
+    }
+    return map;
+  }, [cards, jobs]);
+
+  const filteredCards = useMemo(() => {
+    return [...cards]
+      .filter((card) => {
+        const haystacks = [
+          card.parent.name,
+          card.parent.publisher || "",
+          card.endpoint?.hostname || "",
+          ...card.children.map((child) => `${child.name} ${child.publisher || ""}`),
+        ]
+          .join(" ")
+          .toLowerCase();
+        if (deferredSearch && !haystacks.includes(deferredSearch.toLowerCase())) return false;
+        const job = relevantJobsByCard.get(card.parent.artifact_id);
+        if (statusFilter === "Active") {
+          return (
+            queueingKeySet.has(inventoryTaskKey(card.parent)) ||
+            Boolean(job && ["pending", "executing"].includes(job.status))
+          );
+        }
+        if (statusFilter === "Attention") {
+          return Boolean(job?.status === "failed" || ["critical", "high"].includes(card.parent.risk_level));
+        }
+        return true;
+      })
+      .sort((left, right) => {
+        if (sortMode === "Name") return left.parent.name.localeCompare(right.parent.name);
+        if (sortMode === "Size") return right.totalSizeBytes - left.totalSizeBytes;
+        const leftTs = new Date(left.parent.last_seen_at || left.parent.install_date || 0).getTime();
+        const rightTs = new Date(right.parent.last_seen_at || right.parent.install_date || 0).getTime();
+        return rightTs - leftTs;
+      });
+  }, [cards, deferredSearch, queueingKeySet, relevantJobsByCard, sortMode, statusFilter]);
+
+  const findExistingTask = (snapshot: ControlPlaneSnapshot | null, item: InventoryItem) => {
+    if (!snapshot) return null;
+    return (
+      snapshot.jobs.find(
+        (job) =>
+          job.endpoint_id === item.endpoint_id &&
+          job.artifact_id === item.artifact_id &&
+          ["pending", "executing"].includes(job.status),
+      ) ||
+      snapshot.jobs.find(
+        (job) =>
+          job.endpoint_id === item.endpoint_id &&
+          job.artifact_name === item.name &&
+          ["pending", "executing"].includes(job.status),
+      ) ||
+      null
+    );
+  };
+
+  const findReplacementArtifact = (snapshot: ControlPlaneSnapshot | null, item: InventoryItem) => {
+    if (!snapshot) return null;
+    return (
+      snapshot.artifacts.find(
+        (candidate) =>
+          candidate.endpoint_id === item.endpoint_id && candidate.artifact_id === item.artifact_id,
+      ) ||
+      snapshot.artifacts.find(
+        (candidate) => candidate.endpoint_id === item.endpoint_id && candidate.name === item.name,
+      ) ||
+      snapshot.artifacts.find(
+        (candidate) =>
+          candidate.endpoint_id === item.endpoint_id &&
+          Boolean(item.normalized_name) &&
+          candidate.normalized_name === item.normalized_name,
+      ) ||
+      null
+    );
+  };
+
+  const handleInventoryRefresh = async () => {
+    if (!primaryWorker) {
+      setErrorMessage("No connected agent worker is available for an inventory scan.");
+      return;
+    }
+    setScanTriggering(true);
+    try {
+      await fetchControlJson<{ status: string; requested: number }>("/inventory/refresh", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ endpoint_id: primaryWorker?.endpoint_id || null }),
+      });
+      await refreshRef.current?.();
+      setErrorMessage(null);
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : "Failed to request inventory refresh.");
+    } finally {
+      setScanTriggering(false);
+    }
+  };
+
+  const handleUninstall = async (item: InventoryItem) => {
+    const itemKey = inventoryTaskKey(item);
+    const optimisticJobId = `optimistic-${itemKey}`;
+    const activeJob = jobs.find(
+      (job) =>
+        job.endpoint_id === item.endpoint_id &&
+        ["pending", "executing"].includes(job.status) &&
+        ((job.artifact_id && job.artifact_id === item.artifact_id) || job.artifact_name === item.name),
+    );
+    if (activeJob) {
+      setExpandedCards((current) =>
+        current.includes(item.artifact_id) ? current : [...current, item.artifact_id],
+      );
+      return;
+    }
+    if (queueingKeySet.has(itemKey)) return;
+    setQueueingKeys((current) => (current.includes(itemKey) ? current : [...current, itemKey]));
+    setExpandedCards((current) =>
+      current.includes(item.artifact_id) ? current : [...current, item.artifact_id],
+    );
+    setErrorMessage(null);
+    upsertJob({
+      id: optimisticJobId,
+      endpoint_id: item.endpoint_id,
+      artifact_id: item.artifact_id,
+      artifact_name: item.name,
+      issuer: "Admin Dashboard",
+      status: "pending",
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    });
+
+    try {
+      const queueRequest = async (target: InventoryItem) =>
+        fetchControlJson<{ task: JobRecord }>("/removals", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            endpoint_id: target.endpoint_id,
+            artifact_id: target.artifact_id,
+            artifact_name: target.name,
+            issuer: "Admin Dashboard",
+          }),
+        });
+
+      const response = await queueRequest(item);
+      upsertJob(response.task);
+      await refreshRef.current?.();
+      setErrorMessage(null);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unknown error";
+      if (message.includes("no longer present in inventory")) {
+        const refreshed = (await refreshRef.current?.()) ?? null;
+        const existingTask = findExistingTask(refreshed, item);
+        if (existingTask) {
+          upsertJob(existingTask);
+          return;
+        }
+        const replacement = findReplacementArtifact(refreshed, item);
+        if (replacement) {
+          const retryResponse = await fetchControlJson<{ task: JobRecord }>("/removals", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              endpoint_id: replacement.endpoint_id,
+              artifact_id: replacement.artifact_id,
+              artifact_name: replacement.name,
+              issuer: "Admin Dashboard",
+            }),
+          });
+          upsertJob(retryResponse.task);
+          await refreshRef.current?.();
+          return;
+        }
+      }
+      setErrorMessage(message);
+    } finally {
+      setQueueingKeys((current) => current.filter((key) => key !== itemKey));
+      setJobs((current) => current.filter((job) => job.id !== optimisticJobId));
+    }
+  };
+
+  return (
+    <div className="flex min-h-screen bg-background text-foreground">
+      <Sidebar
+        activeTab={activeTab}
+        setActiveTab={setActiveTab}
+        sidebarOpen={sidebarOpen}
+        setSidebarOpen={setSidebarOpen}
+      />
+
+      <div className="flex min-h-screen flex-1 flex-col">
+        <Header
+          activeTab={activeTab}
+          loading={loading}
+          themeMode={themeMode}
+          setThemeMode={setThemeMode}
+          setSidebarOpen={setSidebarOpen}
+          onRefresh={() => void refreshRef.current?.()}
+        />
+
+        <main className="flex-1 bg-background">
+          <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6 md:px-6 md:py-8">
+            {snapshotError && (
+              <div className="surface-card flex items-start gap-3 rounded-3xl border border-warning/30 bg-warningSoft px-4 py-3 text-warning">
+                <AlertTriangle className="mt-0.5 size-5 shrink-0" />
+                <div>
+                  <p className="font-medium">Could not load inventory — retrying automatically</p>
+                  <p className="text-sm opacity-80">{snapshotError}</p>
+                </div>
+              </div>
+            )}
+
+            {errorMessage && (
+              <div className="surface-card flex items-start gap-3 rounded-3xl border border-danger/30 bg-dangerSoft px-4 py-3 text-danger">
+                <AlertTriangle className="mt-0.5 size-5 shrink-0" />
+                <div>
+                  <p className="font-medium">Dashboard action failed</p>
+                  <p className="text-sm">{errorMessage}</p>
+                </div>
+              </div>
+            )}
+
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={activeTab}
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -12 }}
+                transition={{ duration: 0.18, ease: "easeOut" }}
+              >
+                {activeTab === "Apps" && (
+                  <ErrorBoundary>
+                    <AppsView
+                      cards={filteredCards}
+                      search={search}
+                      setSearch={setSearch}
+                      statusFilter={statusFilter}
+                      setStatusFilter={setStatusFilter}
+                      sortMode={sortMode}
+                      setSortMode={setSortMode}
+                      expandedCards={expandedCards}
+                      setExpandedCards={setExpandedCards}
+                      relevantJobsByCard={relevantJobsByCard}
+                      queueingKeySet={queueingKeySet}
+                      onUninstall={handleUninstall}
+                      onInventoryRefresh={handleInventoryRefresh}
+                      loading={loading}
+                      scanTriggering={scanTriggering}
+                      worker={primaryWorker}
+                    />
+                  </ErrorBoundary>
+                )}
+                {activeTab === "Fleet" && (
+                  <ErrorBoundary>
+                    <FleetView endpoints={endpoints} />
+                  </ErrorBoundary>
+                )}
+                {activeTab === "Logs" && (
+                  <ErrorBoundary>
+                    <LogsView
+                      jobs={jobs}
+                      endpointsById={endpointById}
+                      expandedLogs={expandedLogs}
+                      setExpandedLogs={setExpandedLogs}
+                    />
+                  </ErrorBoundary>
+                )}
+              </motion.div>
+            </AnimatePresence>
+          </div>
+        </main>
+      </div>
+
+      {sidebarOpen && (
+        <button
+          type="button"
+          className="fixed inset-0 z-40 bg-slate-950/35 lg:hidden"
+          onClick={() => setSidebarOpen(false)}
+          aria-label="Close navigation"
+        />
+      )}
+    </div>
+  );
+}

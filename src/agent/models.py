@@ -19,10 +19,15 @@ class SoftwareArtifact:
     sha256: Optional[str]               # Hash of primary binary if applicable
     owner_user: Optional[str]           # OS user that owns/installed it
     status: str                         # "present" | "removed" | "partial" | "orphaned" | "quarantined"
+    size_bytes: Optional[int]           # Actual disk footprint
+    install_date: Optional[str]         # Human-readable OS install date
     confidence_score: float             # 0.0-1.0: confidence in classification
     first_seen: datetime
     last_seen: datetime
     scan_timestamp: datetime
+    risk_level: str = "low"             # Forensic risk level
+    artifact_role: str = "application"  # UI/operational grouping for inventory hygiene
+    owner_artifact_id: Optional[str] = None
 
 @dataclass
 class ServiceArtifact:

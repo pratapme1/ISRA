@@ -1,0 +1,23 @@
+[Unit]
+Description=Intelligent Software Removal Agent (ISRA) Background Daemon
+After=network.target
+
+[Service]
+Type=simple
+User=isra
+WorkingDirectory=/opt/isra
+EnvironmentFile=/opt/isra/.env
+Environment=ISRA_ENABLE_AGENT_WORKERS=true
+Environment=ISRA_SYNC_INTERVAL_SECONDS=60
+Environment=ISRA_TASK_POLL_SECONDS=2
+Environment=ISRA_SUPABASE_TIMEOUT_SECONDS=120
+ExecStart=/opt/isra/venv/bin/python3 -u /opt/isra/run_daemon.py
+Restart=always
+RestartSec=10
+TimeoutStopSec=20
+KillMode=control-group
+StandardOutput=append:/var/log/isra.log
+StandardError=append:/var/log/isra.err
+
+[Install]
+WantedBy=multi-user.target
