@@ -2,7 +2,7 @@
 
 import { AlertTriangle } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
-import { startTransition, useDeferredValue, useMemo, useRef, useState } from "react";
+import { useDeferredValue, useMemo, useRef, useState } from "react";
 import { fetchControlJson, inventoryTaskKey, taskStillAppliesToItem } from "./lib/utils";
 import type {
   AppStatusFilter,
@@ -54,9 +54,7 @@ export default function Dashboard() {
   const { inventory, endpoints, workers, loading, error: snapshotError, refreshRef } = useSnapshot({
     activeJobCount,
     onSnapshot: (snapshot) => {
-      startTransition(() => {
-        setJobs(snapshot.jobs || []);
-      });
+      setJobs(snapshot.jobs || []);
     },
   });
 

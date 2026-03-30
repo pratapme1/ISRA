@@ -1,6 +1,6 @@
 "use client";
 
-import { startTransition, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { fetchControlJson } from "../lib/utils";
 import type { ControlPlaneSnapshot, EndpointRecord, InventoryItem, WorkerScanStatus } from "../types";
 
@@ -42,13 +42,11 @@ export function useSnapshot({
         try {
           const snapshot = await fetchControlJson<ControlPlaneSnapshot>(`/snapshot?_=${Date.now()}`);
           if (!activeRef.current) return null;
-          startTransition(() => {
-            setInventory(snapshot.artifacts || []);
-            setEndpoints(snapshot.endpoints || []);
-            setWorkers(snapshot.workers || []);
-            setLoading(false);
-            setError(null);
-          });
+          setInventory(snapshot.artifacts || []);
+          setEndpoints(snapshot.endpoints || []);
+          setWorkers(snapshot.workers || []);
+          setLoading(false);
+          setError(null);
           onSnapshotRef.current?.(snapshot);
           return snapshot;
         } catch (err) {
