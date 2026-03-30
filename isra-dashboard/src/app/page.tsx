@@ -24,6 +24,27 @@ import { AppsView } from "./components/AppsView";
 import { FleetView } from "./components/FleetView";
 import { LogsView } from "./components/LogsView";
 
+const INSTALL_TYPE_PRIORITY: Record<string, number> = {
+  apt_package: 0,
+  rpm_package: 0,
+  pacman_package: 0,
+  snap_package: 1,
+  flatpak_app: 1,
+  cargo_package: 2,
+  portable_binary: 3,
+  desktop_gui_app: 4,
+  pip_package: 5,
+  npm_package: 5,
+};
+
+function inventoryGroupKey(item: InventoryItem) {
+  return `${item.endpoint_id}:${(item.normalized_name || item.name).toLowerCase()}`;
+}
+
+function inventoryPriority(item: InventoryItem) {
+  return INSTALL_TYPE_PRIORITY[item.install_type || ""] ?? 100;
+}
+
 export default function Dashboard() {
   const [activeTab, setActiveTab] = useState<NavTab>("Apps");
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -79,23 +100,44 @@ export default function Dashboard() {
   }, [inventory]);
 
   const cards = useMemo(() => {
-    return inventory
-      .filter((item) => {
-        if (item.owner_artifact_id) return false;
-        if (item.status === "removed") return false;
-        return true;
-      })
-      .map((parent) => {
-        const children = [...(childrenByOwner.get(parent.artifact_id) || [])].sort((left, right) =>
-          left.name.localeCompare(right.name),
-        );
-        return {
-          parent,
-          children,
-          endpoint: endpointById.get(parent.endpoint_id),
-          totalSizeBytes: [parent, ...children].reduce((sum, item) => sum + (item.size_bytes || 0), 0),
-        } satisfies InventoryCard;
+    const groups = new Map<string, InventoryItem[]>();
+
+    for (const item of inventory) {
+      if (item.owner_artifact_id) continue;
+      if (item.status === "removed") continue;
+      if (item.artifact_role === "library") continue;
+
+      const key = inventoryGroupKey(item);
+      const group = groups.get(key) || [];
+      group.push(item);
+      groups.set(key, group);
+    }
+
+    return [...groups.values()].map((group) => {
+      const sortedParents = [...group].sort((left, right) => {
+        const priorityDelta = inventoryPriority(left) - inventoryPriority(right);
+        if (priorityDelta !== 0) return priorityDelta;
+        return left.name.localeCompare(right.name);
       });
+      const parent = sortedParents[0];
+      const groupedChildren = sortedParents.flatMap((candidate, index) => {
+        const ownedChildren = childrenByOwner.get(candidate.artifact_id) || [];
+        if (index === 0) return ownedChildren;
+        return [candidate, ...ownedChildren];
+      });
+      const children = [...groupedChildren].sort((left, right) => left.name.localeCompare(right.name));
+      const totalSizeBytes = [...sortedParents, ...groupedChildren].reduce(
+        (sum, item) => sum + (item.size_bytes || 0),
+        0,
+      );
+
+      return {
+        parent,
+        children,
+        endpoint: endpointById.get(parent.endpoint_id),
+        totalSizeBytes,
+      } satisfies InventoryCard;
+    });
   }, [childrenByOwner, endpointById, inventory]);
 
   const relevantJobsByCard = useMemo(() => {

@@ -75,6 +75,27 @@ mkdir -p "$ISRA_HOME"
 cp -r "$SOURCE_DIR"/. "$ISRA_HOME"/
 chown -R "$DASHBOARD_USER:$DASHBOARD_USER" "$ISRA_HOME"
 
+echo "[ISRA] Preparing machine identity..."
+python3 - <<PY
+from pathlib import Path
+
+source_path = Path("$ISRA_HOME/.env")
+values = {}
+if source_path.exists():
+    for line in source_path.read_text(encoding="utf-8").splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#") or "=" not in stripped:
+            continue
+        key, value = stripped.split("=", 1)
+        values[key.strip()] = value.strip()
+
+target = Path(values.get("ISRA_MACHINE_ID_FILE", "/opt/isra/machine_id"))
+legacy = Path("$ISRA_HOME/machine_id")
+if not target.exists() and legacy.exists() and legacy != target:
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(legacy.read_text(encoding="utf-8"), encoding="utf-8")
+PY
+
 echo "[ISRA] Preparing log files..."
 touch /var/log/isra.log /var/log/isra.err /var/log/isra-dashboard.log /var/log/isra-dashboard.err
 chown "$AGENT_USER:$AGENT_USER" /var/log/isra.log /var/log/isra.err

@@ -116,6 +116,16 @@ def _inventory_refresh_pending(endpoint_row: Optional[Dict[str, Any]]) -> bool:
     )
     return latest_handled is None or latest_handled < requested_at
 
+
+def _timestamp_value(value: Optional[str]) -> float:
+    parsed = _parse_iso_timestamp(value)
+    if parsed is None:
+        return 0.0
+    try:
+        return parsed.timestamp()
+    except Exception:
+        return 0.0
+
 if _USING_DEV_TOKENS:
     _level = logging.CRITICAL if _IS_PRODUCTION else logging.WARNING
     logger.log(
@@ -232,17 +242,49 @@ class ControlPlaneStore:
             for key in keys:
                 self._cache.pop(key, None)
 
+    def _effective_endpoint_rows(self, rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        newest_by_host: Dict[str, Dict[str, Any]] = {}
+        for row in rows:
+            endpoint_id = row.get("id")
+            hostname = str(row.get("hostname") or "").strip().lower()
+            group_key = hostname or f"id:{endpoint_id}"
+            current = newest_by_host.get(group_key)
+            row_rank = (
+                _timestamp_value(row.get("last_seen")),
+                _timestamp_value(row.get("last_sync_completed_at")),
+                _timestamp_value(row.get("created_at")),
+            )
+            current_rank = (
+                _timestamp_value(current.get("last_seen")) if current else 0.0,
+                _timestamp_value(current.get("last_sync_completed_at")) if current else 0.0,
+                _timestamp_value(current.get("created_at")) if current else 0.0,
+            )
+            if current is None or row_rank > current_rank:
+                newest_by_host[group_key] = row
+
+        return sorted(
+            newest_by_host.values(),
+            key=lambda row: (
+                _timestamp_value(row.get("last_seen")),
+                _timestamp_value(row.get("created_at")),
+            ),
+            reverse=True,
+        )
+
     def list_inventory(self) -> List[Dict[str, Any]]:
         cached = self._cache_get("inventory", self.inventory_cache_ttl)
         if cached is not None:
             return cached
 
+        effective_endpoint_ids = {row.get("id") for row in self.list_endpoints() if row.get("id")}
         rows = self._fetch_all(
             "/rest/v1/inventory"
             "?select=artifact_id,owner_artifact_id,endpoint_id,name,normalized_name,version,publisher,install_type,artifact_role,risk_level,size_bytes,install_date,last_seen_at"
             "&order=risk_level.asc,name.asc"
             "&status=eq.present&artifact_id=not.is.null",
         )
+        if effective_endpoint_ids:
+            rows = [row for row in rows if row.get("endpoint_id") in effective_endpoint_ids]
         return self._cache_set("inventory", rows)
 
     def list_endpoints(self) -> List[Dict[str, Any]]:
@@ -257,7 +299,7 @@ class ControlPlaneStore:
             "last_sync_artifact_count,last_sync_error,sync_interval_seconds"
             "&order=last_seen.desc",
         )
-        return self._cache_set("endpoints", rows)
+        return self._cache_set("endpoints", self._effective_endpoint_rows(rows))
 
     def get_endpoint(self, endpoint_id: str) -> Optional[Dict[str, Any]]:
         rows = self._request(
@@ -279,7 +321,7 @@ class ControlPlaneStore:
         else:
             target_ids = [
                 row["id"]
-                for row in self._fetch_all("/rest/v1/endpoints?select=id&status=eq.online")
+                for row in self.list_endpoints()
                 if row.get("id")
             ]
 

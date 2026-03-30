@@ -38,15 +38,21 @@ class ControlPlaneSyncWorker:
         self.last_remote_refresh_requested_at = None
 
     def _get_or_create_machine_id(self):
-        # Priority chain: configured path → XDG_DATA_HOME → home dir → in-memory
-        candidates = [
-            self.machine_id_file,
-            os.path.join(
-                os.environ.get("XDG_DATA_HOME", os.path.expanduser("~/.local/share")),
-                "isra", "machine_id",
-            ),
-            os.path.join(os.path.expanduser("~"), ".isra_machine_id"),
-        ]
+        # Priority chain: configured path → legacy install path → XDG_DATA_HOME → home dir → in-memory
+        configured_path = self.machine_id_file
+        candidates = [configured_path]
+        legacy_path = "/opt/isra/machine_id"
+        if legacy_path not in candidates:
+            candidates.append(legacy_path)
+        candidates.extend(
+            [
+                os.path.join(
+                    os.environ.get("XDG_DATA_HOME", os.path.expanduser("~/.local/share")),
+                    "isra", "machine_id",
+                ),
+                os.path.join(os.path.expanduser("~"), ".isra_machine_id"),
+            ]
+        )
         # Read from the first existing path
         for path in candidates:
             if path and os.path.exists(path):
@@ -54,7 +60,18 @@ class ControlPlaneSyncWorker:
                     with open(path, "r", encoding="utf-8") as fh:
                         content = fh.read().strip()
                     if content:
-                        self.machine_id_file = path
+                        if configured_path and configured_path != path:
+                            try:
+                                parent = os.path.dirname(configured_path)
+                                if parent:
+                                    os.makedirs(parent, exist_ok=True)
+                                with open(configured_path, "w", encoding="utf-8") as fh:
+                                    fh.write(content)
+                                self.machine_id_file = configured_path
+                            except Exception:
+                                self.machine_id_file = path
+                        else:
+                            self.machine_id_file = path
                         return content
                 except Exception:
                     continue
