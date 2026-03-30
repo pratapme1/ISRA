@@ -18,7 +18,9 @@ export function Sidebar({
   return (
     <aside
       className={`surface-card-strong fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-borderStrong transition-transform duration-300 lg:static lg:translate-x-0 ${
-        sidebarOpen ? "translate-x-0" : "-translate-x-full lg:w-24 lg:translate-x-0"
+        sidebarOpen
+          ? "pointer-events-auto translate-x-0"
+          : "pointer-events-none -translate-x-full lg:w-24 lg:translate-x-0 lg:pointer-events-auto"
       }`}
     >
       <div className="flex h-[72px] items-center justify-between border-b border-border px-5 py-4">
