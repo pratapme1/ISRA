@@ -66,6 +66,17 @@ export function normalizePublisher(publisher?: string | null) {
   return trimmed;
 }
 
+export function compactPublisher(publisher?: string | null) {
+  const normalized = normalizePublisher(publisher);
+  if (!normalized) return null;
+
+  const withoutEmail = normalized.replace(/\s*<[^>]+>/g, "").trim();
+  const withoutParens = withoutEmail.replace(/\s*\([^)]*\)\s*$/g, "").trim();
+  const cleaned = withoutParens.replace(/\*+/g, "").trim();
+
+  return cleaned || normalized;
+}
+
 export function formatScopeLabel(item: Pick<InventoryItem, "install_scope" | "owner_user">) {
   const scope = (item.install_scope || "").toLowerCase();
   if (scope === "user") return "User";
@@ -97,6 +108,18 @@ export function formatDate(value?: string | null) {
   if (!value) return "Unknown";
   try {
     return new Date(value).toLocaleString();
+  } catch {
+    return value;
+  }
+}
+
+export function formatDateCompact(value?: string | null) {
+  if (!value) return "Unknown";
+  try {
+    return new Date(value).toLocaleString([], {
+      dateStyle: "short",
+      timeStyle: "short",
+    });
   } catch {
     return value;
   }

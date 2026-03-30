@@ -62,21 +62,22 @@ const AppsCardGrid = memo(function AppsCardGrid({
         const job = relevantJobsByCard.get(card.parent.artifact_id) || null;
         const queueing = queueingKeySet.has(inventoryTaskKey(card.parent));
         return (
-          <AppCard
-            key={card.parent.artifact_id}
-            card={card}
-            job={job}
-            queueing={queueing}
-            expanded={expanded}
-            onToggle={() =>
-              setExpandedCards((current) =>
-                current.includes(card.parent.artifact_id)
-                  ? current.filter((value) => value !== card.parent.artifact_id)
-                  : [...current, card.parent.artifact_id],
-              )
-            }
-            onUninstall={() => onUninstall(card.parent)}
-          />
+          <div key={card.parent.artifact_id} className={expanded ? "xl:col-span-2" : ""}>
+            <AppCard
+              card={card}
+              job={job}
+              queueing={queueing}
+              expanded={expanded}
+              onToggle={() =>
+                setExpandedCards((current) =>
+                  current.includes(card.parent.artifact_id)
+                    ? current.filter((value) => value !== card.parent.artifact_id)
+                    : [...current, card.parent.artifact_id],
+                )
+              }
+              onUninstall={() => onUninstall(card.parent)}
+            />
+          </div>
         );
       })}
     </div>

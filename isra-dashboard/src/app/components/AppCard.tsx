@@ -5,8 +5,10 @@ import { useMemo } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { buildExecutionProgress } from "../lib/progress";
 import {
+  compactPublisher,
   formatBytes,
   formatDate,
+  formatDateCompact,
   formatDateOnly,
   formatInstallType,
   formatOwnerLabel,
@@ -19,11 +21,11 @@ import { EmptyInlineState } from "./EmptyState";
 import { ExecutionTimeline } from "./ExecutionTimeline";
 import { StatusPill } from "./StatusPill";
 
-function SummaryField({ label, value }: { label: string; value: string }) {
+function MetricField({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-2xl border border-border bg-surface px-4 py-3">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-textFaint">{label}</p>
-      <p className="mt-2 text-sm font-medium text-foreground">{value}</p>
+    <div className="rounded-2xl border border-border bg-surface px-3 py-3">
+      <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-textFaint">{label}</p>
+      <p className="mt-1 text-sm font-semibold text-foreground">{value}</p>
     </div>
   );
 }
@@ -63,7 +65,8 @@ export function AppCard({
   const enableLiveState = Boolean(job) && (expanded || queueing || ["pending", "executing"].includes(job?.status || ""));
   const { events, streaming } = useJobEvents(job, enableLiveState);
   const progress = useMemo(() => buildExecutionProgress(job, events, queueing), [events, job, queueing]);
-  const publisher = normalizePublisher(card.parent.publisher);
+  const publisher = compactPublisher(card.parent.publisher);
+  const rawPublisher = normalizePublisher(card.parent.publisher);
   const scopeLabel = formatScopeLabel(card.parent);
   const ownerLabel = formatOwnerLabel(card.parent);
   const scopeTone = scopeLabel === "User" ? "brand" : scopeLabel === "Unknown" ? "warning" : "muted";
@@ -71,6 +74,25 @@ export function AppCard({
   const relatedItems = card.children;
   const relatedCount = relatedItems.length;
   const packageName = card.parent.normalized_name || card.parent.name;
+  const detailFields = [
+    { label: "App name", value: card.parent.name },
+    { label: "Package or app id", value: packageName },
+    { label: "Publisher", value: publisher || "Not captured" },
+    { label: "Install source", value: installSource },
+    { label: "Scope", value: scopeLabel },
+    { label: "Owner", value: ownerLabel },
+    { label: "Installed", value: formatDateOnly(card.parent.install_date) },
+    { label: "Last seen in inventory", value: formatDate(card.parent.last_seen_at) },
+    { label: "Version", value: card.parent.version || "Not captured" },
+    { label: "Footprint", value: formatBytes(card.totalSizeBytes) },
+    { label: "Last used", value: "Not available yet" },
+    { label: "Related records", value: `${relatedCount} additional item${relatedCount === 1 ? "" : "s"}` },
+  ];
+  const topMetrics = [
+    { label: "Version", value: card.parent.version || "Not captured" },
+    { label: "Footprint", value: formatBytes(card.totalSizeBytes) },
+    { label: "Last seen", value: formatDateCompact(card.parent.last_seen_at) },
+  ];
 
   return (
     <div
@@ -83,27 +105,28 @@ export function AppCard({
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
             <div className="flex min-w-0 items-start gap-4">
-              <div className="flex size-12 items-center justify-center rounded-2xl bg-brandSoft text-brand">
+              <div className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-brandSoft text-brand">
                 <Package2 className="size-5" />
               </div>
               <div className="min-w-0 space-y-3">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h4 className="truncate text-xl font-semibold">{card.parent.name}</h4>
+                  <h4 className="truncate text-lg font-semibold md:text-xl">{card.parent.name}</h4>
                   <StatusPill label={progress.badgeLabel} tone={progress.badgeTone} />
                   <StatusPill label={scopeLabel} tone={scopeTone} />
                 </div>
-                <p className="text-sm text-muted">
-                  {installSource} · {publisher || "Publisher unavailable"} · {card.endpoint?.hostname || "Unknown endpoint"}
-                </p>
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
-                  <SummaryField label="Installed" value={formatDateOnly(card.parent.install_date)} />
-                  <SummaryField label="Last seen" value={formatDate(card.parent.last_seen_at)} />
-                  <SummaryField label="Version" value={card.parent.version || "Not captured"} />
-                  <SummaryField label="Footprint" value={formatBytes(card.totalSizeBytes)} />
-                  <SummaryField
-                    label="Related records"
-                    value={`${relatedCount} item${relatedCount === 1 ? "" : "s"}`}
-                  />
+                <div className="flex flex-wrap items-center gap-2">
+                  <StatusPill label={installSource} tone="muted" />
+                  {publisher && <span className="text-sm text-muted">{publisher}</span>}
+                </div>
+                <div className="grid gap-2 sm:grid-cols-3">
+                  {topMetrics.map((metric) => (
+                    <MetricField key={metric.label} label={metric.label} value={metric.value} />
+                  ))}
+                </div>
+                <div className="flex flex-wrap items-center gap-3 text-sm text-muted">
+                  <span>Installed {formatDateOnly(card.parent.install_date)}</span>
+                  <span>{relatedCount} related record{relatedCount === 1 ? "" : "s"}</span>
+                  {expanded && card.endpoint?.hostname && <span>Endpoint {card.endpoint.hostname}</span>}
                 </div>
                 {(queueing || job) && (
                   <p className="text-sm text-muted">
@@ -152,8 +175,8 @@ export function AppCard({
                 transition={{ duration: 0.18, ease: "easeOut" }}
                 className="overflow-hidden"
               >
-                <div className="grid gap-4 pt-2 xl:grid-cols-[1.05fr_0.95fr]">
-                  <div className="surface-muted rounded-[24px] p-4">
+                <div className="space-y-4 pt-2">
+                  <div className="surface-muted rounded-[24px] p-4 md:p-5">
                     <div className="flex items-center justify-between gap-3">
                       <div>
                         <p className="text-xs font-semibold uppercase tracking-[0.22em] text-textFaint">App details</p>
@@ -166,20 +189,16 @@ export function AppCard({
                         {relatedCount + 1} records
                       </div>
                     </div>
-                    <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                      <DetailField label="App name" value={card.parent.name} />
-                      <DetailField label="Package or app id" value={packageName} />
-                      <DetailField label="Publisher" value={publisher || "Not captured"} />
-                      <DetailField label="Install source" value={installSource} />
-                      <DetailField label="Scope" value={scopeLabel} />
-                      <DetailField label="Owner" value={ownerLabel} />
-                      <DetailField label="Installed" value={formatDateOnly(card.parent.install_date)} />
-                      <DetailField label="Last seen in inventory" value={formatDate(card.parent.last_seen_at)} />
-                      <DetailField label="Version" value={card.parent.version || "Not captured"} />
-                      <DetailField label="Footprint" value={formatBytes(card.totalSizeBytes)} />
-                      <DetailField label="Last used" value="Not available yet" />
-                      <DetailField label="Related records" value={`${relatedCount} additional item${relatedCount === 1 ? "" : "s"}`} />
+                    <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                      {detailFields.map((field) => (
+                        <DetailField key={field.label} label={field.label} value={field.value} />
+                      ))}
                     </div>
+                    {rawPublisher && rawPublisher !== publisher && (
+                      <p className="mt-3 text-sm text-muted">
+                        Raw package publisher metadata was normalized for readability.
+                      </p>
+                    )}
 
                     <div className="mt-5 space-y-3">
                       <div>
