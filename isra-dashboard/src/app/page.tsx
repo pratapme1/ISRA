@@ -25,11 +25,11 @@ import { FleetView } from "./components/FleetView";
 import { LogsView } from "./components/LogsView";
 
 const INSTALL_TYPE_PRIORITY: Record<string, number> = {
-  apt_package: 0,
-  rpm_package: 0,
-  pacman_package: 0,
-  snap_package: 1,
-  flatpak_app: 1,
+  snap_package: 0,
+  flatpak_app: 0,
+  apt_package: 1,
+  rpm_package: 1,
+  pacman_package: 1,
   cargo_package: 2,
   portable_binary: 3,
   desktop_gui_app: 4,
