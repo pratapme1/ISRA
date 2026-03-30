@@ -4,6 +4,7 @@ import { AlertTriangle } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { startTransition, useCallback, useMemo, useState } from "react";
 import { fetchControlJson, inventoryTaskKey, taskStillAppliesToItem } from "./lib/utils";
+import { mergeJobs } from "./lib/jobs";
 import type {
   AppStatusFilter,
   ControlPlaneSnapshot,
@@ -42,7 +43,7 @@ export default function Dashboard() {
 
   const [jobs, setJobs] = useState<JobRecord[]>([]);
   const upsertJob = (job: JobRecord) =>
-    setJobs((current) => [job, ...current.filter((entry) => entry.id !== job.id)]);
+    setJobs((current) => mergeJobs(current, [job]));
 
   const activeJobCount = useMemo(
     () => jobs.filter((job) => ["pending", "executing"].includes(job.status)).length + queueingKeys.length,
@@ -52,7 +53,7 @@ export default function Dashboard() {
   const { inventory, endpoints, workers, loading, error: snapshotError, refreshRef } = useSnapshot({
     activeJobCount,
     onSnapshot: (snapshot) => {
-      setJobs(snapshot.jobs || []);
+      setJobs((current) => mergeJobs(current, snapshot.jobs || []));
     },
   });
 

@@ -80,10 +80,6 @@ export function ExecutionTimeline({
         <div className="mt-4">
           <EmptyInlineState title="No execution session" description={emptyMessage} />
         </div>
-      ) : events.length === 0 ? (
-        <div className="mt-4">
-          <EmptyInlineState title="Waiting for timeline data" description={emptyMessage} />
-        </div>
       ) : (
         <div className="mt-4 rounded-[20px] border border-border bg-surfaceInset p-4">
           <div className="rounded-[22px] border border-border bg-surface p-4">
@@ -131,6 +127,14 @@ export function ExecutionTimeline({
               <div className="mt-4 rounded-xl bg-slate-950 px-3 py-2 font-mono text-xs text-emerald-300">
                 <span className="mr-2 text-slate-500">$</span>
                 {progress.command}
+              </div>
+            )}
+
+            {events.length === 0 && (
+              <div className="mt-4 rounded-xl bg-surfaceInset px-3 py-3 text-sm text-muted">
+                {streaming
+                  ? "Connected to the live stream. Waiting for the first execution event..."
+                  : emptyMessage}
               </div>
             )}
 

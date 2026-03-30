@@ -8,11 +8,20 @@ export function buildPhaseRail(job: JobRecord | null, events: JobEvent[], queuei
     jobStatus === "succeeded" ||
     events.some((event) => event.event_type === "job_completed" && event.status === "succeeded");
 
-  const executionStarted = hasEvent("execution_started", "step_started", "step_output", "step_completed", "execution_completed");
-  const verificationStarted = hasEvent("verification_started", "verification_completed");
-  const verificationFinished = hasEvent("verification_completed");
-  const initiated = hasEvent("job_claimed", "artifact_resolved", "policy_evaluated", "plan_ready");
-  const queued = queueing || hasEvent("job_queued") || Boolean(job);
+  const executionStarted =
+    jobStatus === "executing" ||
+    finalFailed ||
+    finalSucceeded ||
+    hasEvent("execution_started", "step_started", "step_output", "step_completed", "execution_completed");
+  const verificationStarted = finalSucceeded || hasEvent("verification_started", "verification_completed");
+  const verificationFinished = finalSucceeded || hasEvent("verification_completed");
+  const initiated =
+    executionStarted ||
+    verificationStarted ||
+    finalFailed ||
+    finalSucceeded ||
+    hasEvent("job_claimed", "artifact_resolved", "policy_evaluated", "plan_ready");
+  const queued = queueing || jobStatus === "pending" || hasEvent("job_queued") || Boolean(job);
 
   return [
     {
@@ -111,6 +120,10 @@ export function buildExecutionProgress(job: JobRecord | null, events: JobEvent[]
     badgeLabel = activePhase.label;
     badgeTone = activePhase.key === "queued" ? "warning" : "brand";
     phaseLabel = activePhase.label;
+  } else if (job?.status === "executing") {
+    badgeLabel = "Execution";
+    badgeTone = "brand";
+    phaseLabel = "Execution";
   } else if (queueing || job?.status === "pending") {
     badgeLabel = "Queued";
     badgeTone = "warning";
@@ -129,6 +142,8 @@ export function buildExecutionProgress(job: JobRecord | null, events: JobEvent[]
       statusEvent?.message ||
       (job?.status === "succeeded"
         ? "Removal completed and verification passed."
+        : job?.status === "executing"
+          ? "Removal is currently executing on the agent."
         : queueing || job?.status === "pending"
           ? "Waiting for the agent to claim this removal."
           : "No execution updates yet."),
