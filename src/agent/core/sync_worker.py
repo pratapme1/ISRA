@@ -133,6 +133,30 @@ class ControlPlaneSyncWorker:
             json=body,
         )
 
+    def _complete_task(self, task_id, lease_token, status, log_output, result_summary):
+        body = {
+            "lease_token": lease_token,
+            "status": status,
+            "log_output": log_output,
+            "result_summary": result_summary,
+        }
+
+        while True:
+            response = self._safe_request(
+                "POST",
+                f"/api/control/agent/tasks/{task_id}/complete",
+                timeout=30,
+                json=body,
+            )
+            if response and response.status_code == 200:
+                return True
+            if response is not None and response.status_code == 409:
+                print(f"[SYNC] Task completion rejected for {task_id}; lease is no longer valid.")
+                return False
+
+            print(f"[SYNC] Task completion for {task_id} was not acknowledged; retrying in 5s...")
+            time.sleep(5)
+
     def _send_heartbeat(self, **extra_fields):
         payload = {
             "id": self.machine_id,
@@ -297,15 +321,12 @@ class ControlPlaneSyncWorker:
                             "level": "error",
                         },
                     )
-                    self._safe_request(
-                        "POST",
-                        f"/api/control/agent/tasks/{task_id}/complete",
-                        json={
-                            "lease_token": lease_token,
-                            "status": "failed",
-                            "log_output": error_message,
-                            "result_summary": "target_not_found",
-                        },
+                    self._complete_task(
+                        task_id,
+                        lease_token,
+                        "failed",
+                        error_message,
+                        "target_not_found",
                     )
                     # Claim the next pending task immediately instead of idling.
                     continue
@@ -386,7 +407,8 @@ class ControlPlaneSyncWorker:
                     },
                 )
 
-                final_status = "succeeded" if execution.status == "succeeded" and verification.verification_status == "passed" else "failed"
+                verification_passed = verification.verification_status in {"passed", "passed_with_residuals"}
+                final_status = "succeeded" if execution.status == "succeeded" and verification_passed else "failed"
                 result_summary = verification.verification_status
                 log_output = json.dumps(
                     {
@@ -399,17 +421,16 @@ class ControlPlaneSyncWorker:
                         },
                     }
                 )
-                self._safe_request(
-                    "POST",
-                    f"/api/control/agent/tasks/{task_id}/complete",
-                    json={
-                        "lease_token": lease_token,
-                        "status": final_status,
-                        "log_output": log_output,
-                        "result_summary": result_summary,
-                    },
-                )
-                print(f"[SYNC] Finished task {task_id}: {final_status}")
+                if self._complete_task(
+                    task_id,
+                    lease_token,
+                    final_status,
+                    log_output,
+                    result_summary,
+                ):
+                    print(f"[SYNC] Finished task {task_id}: {final_status}")
+                else:
+                    print(f"[SYNC] Finished task {task_id} locally, but completion was not accepted by the control plane.")
 
                 # Publish the post-removal inventory state asynchronously so task polling is never blocked.
                 self.request_inventory_sync()
