@@ -2,7 +2,7 @@
 
 import { AlertTriangle } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
-import { useDeferredValue, useMemo, useState } from "react";
+import { startTransition, useCallback, useMemo, useState } from "react";
 import { fetchControlJson, inventoryTaskKey, taskStillAppliesToItem } from "./lib/utils";
 import type {
   AppStatusFilter,
@@ -27,6 +27,7 @@ export default function Dashboard() {
   const [activeTab, setActiveTab] = useState<NavTab>("Apps");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [search, setSearch] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<AppStatusFilter>("All");
   const [sortMode, setSortMode] = useState<SortMode>("Recent");
   const [queueingKeys, setQueueingKeys] = useState<string[]>([]);
@@ -36,8 +37,8 @@ export default function Dashboard() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const { themeMode, setThemeMode } = useTheme();
-  const deferredSearch = useDeferredValue(search);
   const queueingKeySet = useMemo(() => new Set(queueingKeys), [queueingKeys]);
+  const normalizedSearchQuery = useMemo(() => searchQuery.trim().toLowerCase(), [searchQuery]);
 
   const [jobs, setJobs] = useState<JobRecord[]>([]);
   const upsertJob = (job: JobRecord) =>
@@ -135,7 +136,7 @@ export default function Dashboard() {
         ]
           .join(" ")
           .toLowerCase();
-        if (deferredSearch && !haystacks.includes(deferredSearch.toLowerCase())) return false;
+        if (normalizedSearchQuery && !haystacks.includes(normalizedSearchQuery)) return false;
         const job = relevantJobsByCard.get(card.parent.artifact_id);
         if (statusFilter === "Active") {
           return (
@@ -155,9 +156,9 @@ export default function Dashboard() {
         const rightTs = new Date(right.parent.last_seen_at || right.parent.install_date || 0).getTime();
         return rightTs - leftTs;
       });
-  }, [cards, deferredSearch, queueingKeySet, relevantJobsByCard, sortMode, statusFilter]);
+  }, [cards, normalizedSearchQuery, queueingKeySet, relevantJobsByCard, sortMode, statusFilter]);
 
-  const findExistingTask = (snapshot: ControlPlaneSnapshot | null, item: InventoryItem) => {
+  const findExistingTask = useCallback((snapshot: ControlPlaneSnapshot | null, item: InventoryItem) => {
     if (!snapshot) return null;
     return (
       snapshot.jobs.find(
@@ -174,9 +175,9 @@ export default function Dashboard() {
       ) ||
       null
     );
-  };
+  }, []);
 
-  const findReplacementArtifact = (snapshot: ControlPlaneSnapshot | null, item: InventoryItem) => {
+  const findReplacementArtifact = useCallback((snapshot: ControlPlaneSnapshot | null, item: InventoryItem) => {
     if (!snapshot) return null;
     return (
       snapshot.artifacts.find(
@@ -194,9 +195,16 @@ export default function Dashboard() {
       ) ||
       null
     );
-  };
+  }, []);
 
-  const handleInventoryRefresh = async () => {
+  const handleSearchChange = useCallback((value: string) => {
+    setSearch(value);
+    startTransition(() => {
+      setSearchQuery(value);
+    });
+  }, []);
+
+  const handleInventoryRefresh = useCallback(async () => {
     if (!primaryWorker) {
       setErrorMessage("No connected agent worker is available for an inventory scan.");
       return;
@@ -215,9 +223,9 @@ export default function Dashboard() {
     } finally {
       setScanTriggering(false);
     }
-  };
+  }, [primaryWorker, refreshRef]);
 
-  const handleUninstall = async (item: InventoryItem) => {
+  const handleUninstall = useCallback(async (item: InventoryItem) => {
     const itemKey = inventoryTaskKey(item);
     const optimisticJobId = `optimistic-${itemKey}`;
     const activeJob = jobs.find(
@@ -297,7 +305,7 @@ export default function Dashboard() {
       setQueueingKeys((current) => current.filter((key) => key !== itemKey));
       setJobs((current) => current.filter((job) => job.id !== optimisticJobId));
     }
-  };
+  }, [findExistingTask, findReplacementArtifact, jobs, queueingKeySet, refreshRef]);
 
   return (
     <div className="flex min-h-screen bg-background text-foreground">
@@ -353,7 +361,7 @@ export default function Dashboard() {
                     <AppsView
                       cards={filteredCards}
                       search={search}
-                      setSearch={setSearch}
+                      setSearch={handleSearchChange}
                       statusFilter={statusFilter}
                       setStatusFilter={setStatusFilter}
                       sortMode={sortMode}

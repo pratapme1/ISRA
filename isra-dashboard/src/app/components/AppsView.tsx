@@ -1,7 +1,7 @@
 "use client";
 
 import { CheckCircle2, LoaderCircle, RefreshCw, Search } from "lucide-react";
-import { useMemo } from "react";
+import { memo, useMemo, useState } from "react";
 import { formatDate } from "../lib/utils";
 import { inventoryTaskKey } from "../lib/utils";
 import type { AppStatusFilter, InventoryCard, InventoryItem, JobRecord, SortMode, WorkerScanStatus } from "../types";
@@ -9,6 +9,102 @@ import { AppCard } from "./AppCard";
 import { EmptyState } from "./EmptyState";
 import { SkeletonGrid } from "./SkeletonCard";
 import { StatusPill } from "./StatusPill";
+
+const INITIAL_VISIBLE_CARDS = 120;
+
+const AppsCardGrid = memo(function AppsCardGrid({
+  cards,
+  expandedCards,
+  setExpandedCards,
+  relevantJobsByCard,
+  queueingKeySet,
+  onUninstall,
+}: {
+  cards: InventoryCard[];
+  expandedCards: string[];
+  setExpandedCards: (value: string[] | ((current: string[]) => string[])) => void;
+  relevantJobsByCard: Map<string, JobRecord>;
+  queueingKeySet: Set<string>;
+  onUninstall: (item: InventoryItem) => void;
+}) {
+  const expandedSet = useMemo(() => new Set(expandedCards), [expandedCards]);
+
+  return (
+    <div className="grid gap-4 xl:grid-cols-2">
+      {cards.map((card) => {
+        const expanded = expandedSet.has(card.parent.artifact_id);
+        const job = relevantJobsByCard.get(card.parent.artifact_id) || null;
+        const queueing = queueingKeySet.has(inventoryTaskKey(card.parent));
+        return (
+          <AppCard
+            key={card.parent.artifact_id}
+            card={card}
+            job={job}
+            queueing={queueing}
+            expanded={expanded}
+            onToggle={() =>
+              setExpandedCards((current) =>
+                current.includes(card.parent.artifact_id)
+                  ? current.filter((value) => value !== card.parent.artifact_id)
+                  : [...current, card.parent.artifact_id],
+              )
+            }
+            onUninstall={() => onUninstall(card.parent)}
+          />
+        );
+      })}
+    </div>
+  );
+});
+
+function PaginatedApps({
+  cards,
+  expandedCards,
+  setExpandedCards,
+  relevantJobsByCard,
+  queueingKeySet,
+  onUninstall,
+}: {
+  cards: InventoryCard[];
+  expandedCards: string[];
+  setExpandedCards: (value: string[] | ((current: string[]) => string[])) => void;
+  relevantJobsByCard: Map<string, JobRecord>;
+  queueingKeySet: Set<string>;
+  onUninstall: (item: InventoryItem) => void;
+}) {
+  const [visibleCount, setVisibleCount] = useState(INITIAL_VISIBLE_CARDS);
+  const visibleCards = useMemo(() => cards.slice(0, visibleCount), [cards, visibleCount]);
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted">
+        <p>
+          {cards.length.toLocaleString()} matching app{cards.length === 1 ? "" : "s"}
+          {cards.length > visibleCount ? ` · showing ${visibleCount.toLocaleString()}` : ""}
+        </p>
+      </div>
+      <AppsCardGrid
+        cards={visibleCards}
+        expandedCards={expandedCards}
+        setExpandedCards={setExpandedCards}
+        relevantJobsByCard={relevantJobsByCard}
+        queueingKeySet={queueingKeySet}
+        onUninstall={onUninstall}
+      />
+      {cards.length > visibleCount && (
+        <div className="flex justify-center">
+          <button
+            type="button"
+            onClick={() => setVisibleCount((current) => current + INITIAL_VISIBLE_CARDS)}
+            className="surface-muted rounded-2xl px-4 py-3 text-sm font-medium text-textMuted hover:text-foreground"
+          >
+            Load more apps
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export function AppsView({
   cards,
@@ -45,8 +141,8 @@ export function AppsView({
   scanTriggering: boolean;
   worker: WorkerScanStatus | null;
 }) {
-  const expandedSet = useMemo(() => new Set(expandedCards), [expandedCards]);
   const scanRunning = Boolean(worker?.in_progress);
+  const paginationKey = `${search}::${statusFilter}::${sortMode}`;
 
   return (
     <div className="space-y-6">
@@ -149,30 +245,15 @@ export function AppsView({
           description="Try clearing the search or switching the card filter."
         />
       ) : (
-        <div className="grid gap-4 xl:grid-cols-2">
-          {cards.map((card) => {
-            const expanded = expandedSet.has(card.parent.artifact_id);
-            const job = relevantJobsByCard.get(card.parent.artifact_id) || null;
-            const queueing = queueingKeySet.has(inventoryTaskKey(card.parent));
-            return (
-              <AppCard
-                key={card.parent.artifact_id}
-                card={card}
-                job={job}
-                queueing={queueing}
-                expanded={expanded}
-                onToggle={() =>
-                  setExpandedCards((current) =>
-                    current.includes(card.parent.artifact_id)
-                      ? current.filter((value) => value !== card.parent.artifact_id)
-                      : [...current, card.parent.artifact_id],
-                  )
-                }
-                onUninstall={() => onUninstall(card.parent)}
-              />
-            );
-          })}
-        </div>
+        <PaginatedApps
+          key={paginationKey}
+          cards={cards}
+          expandedCards={expandedCards}
+          setExpandedCards={setExpandedCards}
+          relevantJobsByCard={relevantJobsByCard}
+          queueingKeySet={queueingKeySet}
+          onUninstall={onUninstall}
+        />
       )}
     </div>
   );
