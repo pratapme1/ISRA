@@ -25,7 +25,7 @@ import { LogsView } from "./components/LogsView";
 
 export default function Dashboard() {
   const [activeTab, setActiveTab] = useState<NavTab>("Apps");
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<AppStatusFilter>("All");
   const [sortMode, setSortMode] = useState<SortMode>("Recent");
