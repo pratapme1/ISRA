@@ -20,7 +20,7 @@ export function inventoryTaskKey(item: Pick<InventoryItem, "endpoint_id" | "arti
 }
 
 export function taskStillAppliesToItem(item: Pick<InventoryItem, "last_seen_at">, job: JobRecord) {
-  if (job.status !== "succeeded") return true;
+  if (["pending", "executing"].includes(job.status)) return true;
   const completionTimestamp = job.completed_at || job.updated_at || job.created_at;
   if (!completionTimestamp || !item.last_seen_at) return true;
   return new Date(item.last_seen_at).getTime() <= new Date(completionTimestamp).getTime();

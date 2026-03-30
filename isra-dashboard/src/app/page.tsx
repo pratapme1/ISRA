@@ -78,23 +78,11 @@ export default function Dashboard() {
     return map;
   }, [inventory]);
 
-  const succeededJobKeys = useMemo(() => {
-    const keys = new Set<string>();
-    for (const job of jobs) {
-      if (job.status !== "succeeded") continue;
-      if (job.artifact_id) keys.add(`${job.endpoint_id}:${job.artifact_id}`);
-      if (job.artifact_name) keys.add(`${job.endpoint_id}:name:${job.artifact_name}`);
-    }
-    return keys;
-  }, [jobs]);
-
   const cards = useMemo(() => {
     return inventory
       .filter((item) => {
         if (item.owner_artifact_id) return false;
         if (item.status === "removed") return false;
-        if (succeededJobKeys.has(`${item.endpoint_id}:${item.artifact_id}`)) return false;
-        if (succeededJobKeys.has(`${item.endpoint_id}:name:${item.name}`)) return false;
         return true;
       })
       .map((parent) => {
@@ -108,7 +96,7 @@ export default function Dashboard() {
           totalSizeBytes: [parent, ...children].reduce((sum, item) => sum + (item.size_bytes || 0), 0),
         } satisfies InventoryCard;
       });
-  }, [childrenByOwner, endpointById, inventory, succeededJobKeys]);
+  }, [childrenByOwner, endpointById, inventory]);
 
   const relevantJobsByCard = useMemo(() => {
     const map = new Map<string, JobRecord>();
