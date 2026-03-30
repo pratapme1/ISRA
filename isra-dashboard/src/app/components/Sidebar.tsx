@@ -1,6 +1,6 @@
 "use client";
 
-import { Shield, XCircle } from "lucide-react";
+import { PanelLeftClose, PanelLeftOpen, Shield, XCircle } from "lucide-react";
 import { NAV_ITEMS } from "../types";
 import type { NavTab } from "../types";
 
@@ -37,10 +37,18 @@ export function Sidebar({
         </div>
         <button
           type="button"
-          onClick={() => setSidebarOpen(false)}
+          onClick={() => setSidebarOpen((current) => !current)}
           className="rounded-xl border border-border bg-surfaceMuted p-2 text-textMuted hover:text-foreground lg:hidden"
         >
           <XCircle className="size-4" />
+        </button>
+        <button
+          type="button"
+          onClick={() => setSidebarOpen((current) => !current)}
+          className="hidden rounded-xl border border-border bg-surfaceMuted p-2 text-textMuted hover:text-foreground lg:inline-flex"
+          aria-label={sidebarOpen ? "Collapse navigation" : "Expand navigation"}
+        >
+          {sidebarOpen ? <PanelLeftClose className="size-4" /> : <PanelLeftOpen className="size-4" />}
         </button>
       </div>
 

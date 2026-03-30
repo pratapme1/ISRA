@@ -26,7 +26,7 @@ export function Header({
           <button
             type="button"
             onClick={() => setSidebarOpen((current) => !current)}
-            className="surface-muted rounded-2xl p-2 text-textMuted hover:text-foreground"
+            className="surface-muted rounded-2xl p-2 text-textMuted hover:text-foreground lg:hidden"
           >
             <Menu className="size-4" />
           </button>
