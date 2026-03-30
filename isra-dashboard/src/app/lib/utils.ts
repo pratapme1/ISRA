@@ -1,6 +1,18 @@
 import type { InventoryItem, JobRecord } from "../types";
 
 export const CONTROL_API_BASE = "/api/control";
+export const KNOWN_INSTALL_TYPES = new Set([
+  "apt_package",
+  "rpm_package",
+  "pacman_package",
+  "snap_package",
+  "flatpak_app",
+  "cargo_package",
+  "portable_binary",
+  "desktop_gui_app",
+  "pip_package",
+  "npm_package",
+]);
 
 export async function fetchControlJson<T>(path: string, options?: RequestInit): Promise<T> {
   const response = await fetch(`${CONTROL_API_BASE}${path}`, {
