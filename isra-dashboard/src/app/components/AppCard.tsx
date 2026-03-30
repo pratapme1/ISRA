@@ -75,7 +75,7 @@ export function AppCard({
   onUninstall: () => void;
 }) {
   const enableLiveState = Boolean(job) && (expanded || queueing || ["pending", "executing"].includes(job?.status || ""));
-  const { events, streaming } = useJobEvents(job, enableLiveState);
+  const { events } = useJobEvents(job, enableLiveState);
   const progress = useMemo(() => buildExecutionProgress(job, events, queueing), [events, job, queueing]);
   const publisher = compactPublisher(card.parent.publisher);
   const rawPublisher = normalizePublisher(card.parent.publisher);
@@ -106,7 +106,7 @@ export function AppCard({
     { label: "Seen", value: formatDateCompact(card.parent.last_seen_at) },
   ];
   const isActive = queueing || ["pending", "executing"].includes(job?.status || "");
-  const statusStream = useMemo(() => buildStatusStream(events), [events]);
+  const statusStream = useMemo(() => buildStatusStream(events), [events]).slice(-2);
 
   return (
     <div
@@ -136,9 +136,23 @@ export function AppCard({
                 </div>
 
                 {isActive && (
-                  <p className="mt-4 text-sm leading-6 text-muted">
-                    {progress.phaseLabel} · {progress.headline}
-                  </p>
+                  <>
+                    <p className="mt-4 text-sm leading-6 text-muted">
+                      {progress.phaseLabel} · {progress.headline}
+                    </p>
+                    {statusStream.length > 0 && (
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        {statusStream.map((line) => (
+                          <span
+                            key={line}
+                            className="inline-flex max-w-full rounded-full bg-surfaceMuted px-3 py-1.5 text-sm text-textMuted"
+                          >
+                            {line}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </>
                 )}
               </div>
 
@@ -190,7 +204,7 @@ export function AppCard({
                 transition={{ duration: 0.18, ease: "easeOut" }}
                 className="overflow-hidden"
               >
-                <div className="grid gap-4 border-t border-border px-5 pb-5 pt-5 md:px-6 md:pb-6 md:pt-6 xl:grid-cols-[minmax(0,1.2fr)_minmax(320px,0.88fr)]">
+                <div className="border-t border-border px-5 pb-5 pt-5 md:px-6 md:pb-6 md:pt-6">
                   <div className="surface-muted rounded-[28px] p-5 md:p-6">
                     <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
                       <div>
@@ -264,98 +278,6 @@ export function AppCard({
                           </div>
                         </div>
                       ))}
-                    </div>
-                  </div>
-
-                  <div className="surface-muted rounded-[28px] p-5 md:p-6">
-                    <div className="flex flex-col gap-4">
-                      <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-                        <div>
-                          <p className="text-xs font-semibold uppercase tracking-[0.24em] text-textFaint">Removal activity</p>
-                          <h5 className="mt-2 text-2xl font-semibold tracking-[-0.03em] text-foreground">
-                            {job ? progress.phaseLabel : "No active removal"}
-                          </h5>
-                          <p className="mt-2 text-sm leading-6 text-muted">
-                            {job
-                              ? progress.headline
-                              : "This app is not currently being removed. Full execution logs and raw command output stay in the Logs tab."}
-                          </p>
-                        </div>
-                        {job ? (
-                          <div className="flex flex-wrap items-center gap-2">
-                            {streaming && <StatusPill label="Live stream" tone="brand" />}
-                            <StatusPill label={progress.badgeLabel} tone={progress.badgeTone} />
-                          </div>
-                        ) : null}
-                      </div>
-
-                      {!job ? (
-                        <EmptyInlineState
-                          title="No removal session"
-                          description="Start an uninstall from this card and follow the full execution timeline in Logs."
-                        />
-                      ) : (
-                        <div className="rounded-[24px] border border-border bg-surface p-5">
-                          <div className="flex items-center justify-between gap-3">
-                            <p className="text-sm font-medium text-foreground">Execution status</p>
-                            <p className="text-sm font-semibold text-textMuted">{progress.percent}%</p>
-                          </div>
-
-                          <div className="mt-4 h-2 overflow-hidden rounded-full bg-surfaceInset">
-                            <div
-                              className={`h-full rounded-full transition-all duration-300 ${
-                                progress.badgeTone === "danger"
-                                  ? "bg-danger"
-                                  : progress.badgeTone === "success"
-                                    ? "bg-success"
-                                    : "bg-brand"
-                              }`}
-                              style={{ width: `${Math.max(progress.percent, 10)}%` }}
-                            />
-                          </div>
-
-                          <div className="mt-5 grid gap-2 sm:grid-cols-4">
-                            {progress.phases.map((phase) => (
-                              <div key={phase.key} className="rounded-[18px] border border-border bg-surfaceMuted px-3 py-3">
-                                <div
-                                  className={`h-1.5 rounded-full ${
-                                    phase.state === "failed"
-                                      ? "bg-danger"
-                                      : phase.state === "done"
-                                        ? "bg-success"
-                                        : phase.state === "active"
-                                          ? "bg-brand"
-                                          : "bg-surfaceInset"
-                                  }`}
-                                />
-                                <p className="mt-3 text-xs font-medium text-textMuted">{phase.label}</p>
-                              </div>
-                            ))}
-                          </div>
-
-                          <div className="mt-5 rounded-[20px] border border-border bg-surfaceMuted p-4">
-                            <div className="flex items-center justify-between gap-3">
-                              <p className="text-sm font-medium text-foreground">Status stream</p>
-                              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-textFaint">Logs tab for full output</p>
-                            </div>
-                            {statusStream.length > 0 ? (
-                              <div className="mt-4 space-y-2">
-                                {statusStream.map((line) => (
-                                  <div key={line} className="rounded-2xl border border-border bg-surface px-4 py-3 text-sm leading-6 text-textMuted">
-                                    {line}
-                                  </div>
-                                ))}
-                              </div>
-                            ) : (
-                              <div className="mt-4 rounded-2xl border border-border bg-surface px-4 py-3 text-sm leading-6 text-muted">
-                                {streaming
-                                  ? "Connected to live status updates. Waiting for the next removal event..."
-                                  : "No live status events are available for this session yet."}
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      )}
                     </div>
                   </div>
                 </div>
