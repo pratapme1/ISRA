@@ -38,6 +38,35 @@ function SummaryTile({
   );
 }
 
+function FilterSelect({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  options: Array<{ value: string; label: string }>;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <label className="block min-w-[180px]">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-textFaint">{label}</p>
+      <select
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className="mt-2 w-full rounded-2xl border border-border bg-surfaceInset px-4 py-3 text-sm text-textMuted outline-none transition focus:border-brand focus:text-foreground"
+      >
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 const AppsCardGrid = memo(function AppsCardGrid({
   cards,
   expandedCards,
@@ -190,6 +219,12 @@ export function AppsView({
     { value: "Active", label: "Removal activity" },
     { value: "Attention", label: "Needs attention" },
   ];
+  const scopeSelectOptions = scopeOptions.map((option) => ({ value: option, label: option }));
+  const sortOptions: Array<{ value: SortMode; label: string }> = [
+    { value: "Recent", label: "Recently seen" },
+    { value: "Name", label: "Name" },
+    { value: "Size", label: "Footprint" },
+  ];
   const summaryCards = useMemo(
     () => [
       {
@@ -281,87 +316,79 @@ export function AppsView({
         </button>
       </div>
 
-      <div className="surface-card space-y-4 rounded-[28px] p-4 md:p-5">
+      <div className="surface-card rounded-[28px] p-4 md:p-5">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.22em] text-textFaint">Explore inventory</p>
             <p className="mt-2 text-sm text-muted">
-              Search apps, publishers, package names, owners, and related traces. Use the filters to separate system,
-              user, and root-owned installs.
+              Search apps, publishers, package names, owners, and related traces.
             </p>
           </div>
-          <div className="rounded-2xl bg-surfaceInset px-4 py-3 text-sm text-textMuted">
-            Showing {cards.length.toLocaleString()} of {allCards.length.toLocaleString()} apps
-            {inventorySummary.attentionCount > 0 ? ` · ${inventorySummary.attentionCount} need attention` : ""}
+          <div className="flex flex-wrap gap-2">
+            <div className="rounded-2xl bg-surfaceInset px-4 py-3 text-sm text-textMuted">
+              Showing {cards.length.toLocaleString()} of {allCards.length.toLocaleString()} apps
+            </div>
+            {inventorySummary.attentionCount > 0 && (
+              <div className="rounded-2xl bg-warningSoft px-4 py-3 text-sm text-warning">
+                {inventorySummary.attentionCount} need attention
+              </div>
+            )}
           </div>
         </div>
 
-        <label className="relative block">
-          <Search className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-textFaint" />
-          <input
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search by app, publisher, package name, endpoint, or owner"
-            className="w-full rounded-2xl border border-border bg-surfaceInset py-3 pl-11 pr-4 text-sm outline-none transition focus:border-brand"
+        <div className="mt-4 grid gap-3 xl:grid-cols-[minmax(0,1.4fr)_repeat(3,minmax(190px,1fr))]">
+          <label className="relative block">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-textFaint">Search</p>
+            <Search className="pointer-events-none absolute left-4 top-[calc(50%+12px)] size-4 -translate-y-1/2 text-textFaint" />
+            <input
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search by app, publisher, package name, endpoint, or owner"
+              className="mt-2 w-full rounded-2xl border border-border bg-surfaceInset py-3 pl-11 pr-4 text-sm outline-none transition focus:border-brand"
+            />
+          </label>
+
+          <FilterSelect
+            label="Removal activity"
+            value={statusFilter}
+            options={statusOptions}
+            onChange={(value) => setStatusFilter(value as AppStatusFilter)}
           />
-        </label>
 
-        <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_auto]">
-          <div className="space-y-3">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-textFaint">Removal state</p>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {statusOptions.map((option) => (
-                  <button
-                    key={option.value}
-                    type="button"
-                    onClick={() => setStatusFilter(option.value)}
-                    className={`rounded-2xl px-4 py-3 text-sm font-medium transition ${
-                      statusFilter === option.value
-                        ? "bg-brand text-white"
-                        : "bg-surfaceInset text-textMuted hover:text-foreground"
-                    }`}
-                  >
-                    {option.label}
-                  </button>
-                ))}
-              </div>
-            </div>
+          <FilterSelect
+            label="Install scope"
+            value={scopeFilter}
+            options={scopeSelectOptions}
+            onChange={(value) => setScopeFilter(value as InventoryScopeFilter)}
+          />
 
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-textFaint">Install scope</p>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {scopeOptions.map((option) => (
-                  <button
-                    key={option}
-                    type="button"
-                    onClick={() => setScopeFilter(option)}
-                    className={`rounded-2xl px-4 py-3 text-sm font-medium transition ${
-                      scopeFilter === option
-                        ? "bg-brand text-white"
-                        : "bg-surfaceInset text-textMuted hover:text-foreground"
-                    }`}
-                  >
-                    {option}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <div className="min-w-[220px]">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-textFaint">Sort</p>
-            <select
-              value={sortMode}
-              onChange={(event) => setSortMode(event.target.value as SortMode)}
-              className="mt-2 w-full rounded-2xl border border-border bg-surfaceInset px-4 py-3 text-sm text-textMuted outline-none"
-            >
-              <option value="Recent">Recently seen</option>
-              <option value="Name">Name</option>
-              <option value="Size">Footprint</option>
-            </select>
-          </div>
+          <FilterSelect
+            label="Sort"
+            value={sortMode}
+            options={sortOptions}
+            onChange={(value) => setSortMode(value as SortMode)}
+          />
         </div>
+
+        {(statusFilter !== "All" || scopeFilter !== "All installs" || sortMode !== "Recent") && (
+          <div className="mt-3 flex flex-wrap gap-2 text-sm text-textMuted">
+            {statusFilter !== "All" && (
+              <span className="inline-flex items-center rounded-full bg-surfaceInset px-3 py-1.5">
+                Removal: {statusOptions.find((option) => option.value === statusFilter)?.label}
+              </span>
+            )}
+            {scopeFilter !== "All installs" && (
+              <span className="inline-flex items-center rounded-full bg-surfaceInset px-3 py-1.5">
+                Scope: {scopeFilter}
+              </span>
+            )}
+            {sortMode !== "Recent" && (
+              <span className="inline-flex items-center rounded-full bg-surfaceInset px-3 py-1.5">
+                Sort: {sortOptions.find((option) => option.value === sortMode)?.label}
+              </span>
+            )}
+          </div>
+        )}
       </div>
 
       {loading && cards.length === 0 ? (
