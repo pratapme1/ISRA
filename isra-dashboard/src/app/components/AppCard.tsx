@@ -21,20 +21,20 @@ import { EmptyInlineState } from "./EmptyState";
 import { ExecutionTimeline } from "./ExecutionTimeline";
 import { StatusPill } from "./StatusPill";
 
-function MetricField({ label, value }: { label: string; value: string }) {
+function SummaryMetric({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-2xl border border-border bg-surface px-3 py-3">
-      <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-textFaint">{label}</p>
-      <p className="mt-1 text-sm font-semibold text-foreground">{value}</p>
+    <div className="min-w-[110px] border-l border-border pl-4 first:min-w-[96px] first:border-l-0 first:pl-0">
+      <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-textFaint">{label}</p>
+      <p className="mt-1 text-sm font-semibold text-foreground md:text-[15px]">{value}</p>
     </div>
   );
 }
 
 function DetailField({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-2xl border border-border bg-surface px-4 py-3">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-textFaint">{label}</p>
-      <p className="mt-2 text-sm font-medium text-foreground">{value}</p>
+    <div className="flex items-start justify-between gap-4 border-b border-border py-3 last:border-b-0 last:pb-0 first:pt-0">
+      <dt className="text-[11px] font-semibold uppercase tracking-[0.2em] text-textFaint">{label}</dt>
+      <dd className="max-w-[55%] text-right text-sm font-medium leading-6 text-foreground">{value}</dd>
     </div>
   );
 }
@@ -90,9 +90,21 @@ export function AppCard({
   ];
   const topMetrics = [
     { label: "Version", value: card.parent.version || "Not captured" },
-    { label: "Footprint", value: formatBytes(card.totalSizeBytes) },
-    { label: "Last seen", value: formatDateCompact(card.parent.last_seen_at) },
+    { label: "Size", value: formatBytes(card.totalSizeBytes) },
+    { label: "Seen", value: formatDateCompact(card.parent.last_seen_at) },
   ];
+  const summaryStateCopy =
+    queueing || ["pending", "executing"].includes(job?.status || "")
+      ? `${progress.phaseLabel} · ${progress.headline}`
+      : `Installed ${formatDateOnly(card.parent.install_date)} · ${relatedCount} related record${relatedCount === 1 ? "" : "s"}`;
+  const leftPanelStyle = {
+    background:
+      "radial-gradient(circle at top left, var(--brand-soft), transparent 38%), linear-gradient(180deg, var(--surface-strong) 0%, var(--surface-muted) 100%)",
+  };
+  const rightPanelStyle = {
+    background:
+      "linear-gradient(180deg, var(--surface) 0%, var(--surface-muted) 100%)",
+  };
 
   return (
     <div
@@ -101,67 +113,89 @@ export function AppCard({
         containIntrinsicSize: "0 220px",
       }}
     >
-      <motion.div className="surface-card-strong rounded-[32px] p-5 md:p-6">
+      <motion.div className="surface-card-strong rounded-[32px] p-4 md:p-5">
         <div className="flex flex-col gap-4">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-            <div className="flex min-w-0 items-start gap-4">
-              <div className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-brandSoft text-brand">
-                <Package2 className="size-5" />
+          <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_280px]">
+            <div className="overflow-hidden rounded-[28px] border border-border px-5 py-5 md:px-6 md:py-6" style={leftPanelStyle}>
+              <div className="flex min-w-0 items-start gap-4">
+                <div
+                  className="flex size-12 shrink-0 items-center justify-center rounded-[18px] border border-border text-brand shadow-[0_18px_30px_rgba(15,111,255,0.12)]"
+                  style={{ background: "linear-gradient(180deg, var(--surface-strong) 0%, var(--surface) 100%)" }}
+                >
+                  <Package2 className="size-5" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h4 className="truncate text-xl font-semibold tracking-[-0.03em] md:text-[1.6rem]">{card.parent.name}</h4>
+                    <StatusPill label={progress.badgeLabel} tone={progress.badgeTone} />
+                    <StatusPill label={scopeLabel} tone={scopeTone} />
+                  </div>
+                  <div className="mt-2 flex flex-wrap items-center gap-2.5 text-sm">
+                    <span className="inline-flex items-center rounded-full border border-border bg-surface px-3 py-1 font-medium text-textMuted">
+                      {installSource}
+                    </span>
+                    {publisher && <span className="font-medium text-textMuted">{publisher}</span>}
+                  </div>
+                  <div className="mt-5 flex flex-wrap gap-x-5 gap-y-3">
+                    {topMetrics.map((metric) => (
+                      <SummaryMetric key={metric.label} label={metric.label} value={metric.value} />
+                    ))}
+                  </div>
+                  <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted">
+                    <span>Installed {formatDateOnly(card.parent.install_date)}</span>
+                    <span>{relatedCount} related record{relatedCount === 1 ? "" : "s"}</span>
+                    {expanded && card.endpoint?.hostname && <span>Endpoint {card.endpoint.hostname}</span>}
+                  </div>
+                  <p className="mt-4 text-sm leading-6 text-muted">{summaryStateCopy}</p>
+                </div>
               </div>
-              <div className="min-w-0 space-y-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h4 className="truncate text-lg font-semibold md:text-xl">{card.parent.name}</h4>
+            </div>
+
+            <div className="surface-muted flex flex-col justify-between rounded-[28px] p-5 md:p-6" style={rightPanelStyle}>
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-textFaint">Current state</p>
+                <div className="mt-3 flex flex-wrap gap-2">
                   <StatusPill label={progress.badgeLabel} tone={progress.badgeTone} />
                   <StatusPill label={scopeLabel} tone={scopeTone} />
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <StatusPill label={installSource} tone="muted" />
-                  {publisher && <span className="text-sm text-muted">{publisher}</span>}
-                </div>
-                <div className="grid gap-2 sm:grid-cols-3">
-                  {topMetrics.map((metric) => (
-                    <MetricField key={metric.label} label={metric.label} value={metric.value} />
-                  ))}
-                </div>
-                <div className="flex flex-wrap items-center gap-3 text-sm text-muted">
-                  <span>Installed {formatDateOnly(card.parent.install_date)}</span>
-                  <span>{relatedCount} related record{relatedCount === 1 ? "" : "s"}</span>
-                  {expanded && card.endpoint?.hostname && <span>Endpoint {card.endpoint.hostname}</span>}
-                </div>
-                {(queueing || job) && (
-                  <p className="text-sm text-muted">
-                    {progress.phaseLabel} · {progress.headline}
-                  </p>
-                )}
+                <p className="mt-4 text-base font-semibold tracking-[-0.02em] text-foreground">
+                  {queueing || ["pending", "executing"].includes(job?.status || "") ? progress.phaseLabel : "Ready for action"}
+                </p>
+                <p className="mt-2 text-sm leading-6 text-muted">
+                  {queueing || ["pending", "executing"].includes(job?.status || "")
+                    ? progress.headline
+                    : "Review details, linked records, and ownership before removing this software."}
+                </p>
               </div>
-            </div>
-            <div className="flex w-full shrink-0 flex-wrap items-center gap-2 lg:w-auto lg:justify-end">
-              <button
-                type="button"
-                onClick={onUninstall}
-                disabled={queueing || ["pending", "executing"].includes(job?.status || "")}
-                className={`rounded-2xl px-4 py-2 text-sm font-medium transition ${
-                  queueing || ["pending", "executing"].includes(job?.status || "")
-                    ? "cursor-wait bg-brandSoft text-brand"
-                    : "bg-brand text-white shadow-[0_16px_30px_rgba(15,111,255,0.26)] hover:brightness-105"
-                }`}
-              >
-                {queueing
-                  ? "Queuing…"
-                  : job?.status === "pending"
-                    ? "Queued"
-                    : job?.status === "executing"
-                      ? "Removing…"
-                      : "Uninstall"}
-              </button>
-              <button
-                type="button"
-                onClick={onToggle}
-                className="surface-muted inline-flex items-center gap-2 rounded-2xl px-4 py-2 text-sm font-medium text-textMuted hover:text-foreground"
-              >
-                {expanded ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
-                Details
-              </button>
+
+              <div className="mt-5 flex flex-wrap gap-2 xl:flex-col xl:items-stretch">
+                <button
+                  type="button"
+                  onClick={onUninstall}
+                  disabled={queueing || ["pending", "executing"].includes(job?.status || "")}
+                  className={`rounded-[18px] px-4 py-3 text-sm font-semibold transition ${
+                    queueing || ["pending", "executing"].includes(job?.status || "")
+                      ? "cursor-wait bg-brandSoft text-brand"
+                      : "bg-brand text-white shadow-[0_18px_32px_rgba(15,111,255,0.24)] hover:brightness-105"
+                  }`}
+                >
+                  {queueing
+                    ? "Queuing…"
+                    : job?.status === "pending"
+                      ? "Queued"
+                      : job?.status === "executing"
+                        ? "Removing…"
+                        : "Uninstall"}
+                </button>
+                <button
+                  type="button"
+                  onClick={onToggle}
+                  className="inline-flex items-center justify-center gap-2 rounded-[18px] border border-border bg-surface px-4 py-3 text-sm font-semibold text-textMuted transition hover:text-foreground"
+                >
+                  {expanded ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
+                  {expanded ? "Collapse details" : "Details"}
+                </button>
+              </div>
             </div>
           </div>
 
@@ -175,35 +209,50 @@ export function AppCard({
                 transition={{ duration: 0.18, ease: "easeOut" }}
                 className="overflow-hidden"
               >
-                <div className="space-y-4 pt-2">
-                  <div className="surface-muted rounded-[24px] p-4 md:p-5">
-                    <div className="flex items-center justify-between gap-3">
+                <div className="grid gap-4 pt-2 xl:grid-cols-[minmax(0,1.2fr)_minmax(320px,0.88fr)]">
+                  <div className="surface-muted rounded-[28px] p-5 md:p-6">
+                    <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
                       <div>
-                        <p className="text-xs font-semibold uppercase tracking-[0.22em] text-textFaint">App details</p>
-                        <h5 className="mt-2 text-lg font-semibold">App overview</h5>
-                        <p className="mt-2 text-sm text-muted">
-                          Primary install record with grouped related traces for the same app.
+                        <p className="text-xs font-semibold uppercase tracking-[0.24em] text-textFaint">App details</p>
+                        <h5 className="mt-2 text-2xl font-semibold tracking-[-0.03em] text-foreground">Overview</h5>
+                        <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">
+                          Primary install record with grouped related traces for the same app. The summary stays minimal
+                          above; this section is where the technical inventory details live.
                         </p>
                       </div>
-                      <div className="rounded-2xl bg-surfaceInset px-3 py-2 text-sm text-textMuted">
-                        {relatedCount + 1} records
+                      <div className="inline-flex items-center rounded-full border border-border bg-surface px-3 py-2 text-sm font-medium text-textMuted">
+                        {relatedCount + 1} records tracked
                       </div>
                     </div>
-                    <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-                      {detailFields.map((field) => (
-                        <DetailField key={field.label} label={field.label} value={field.value} />
-                      ))}
+
+                    <div className="mt-6 grid gap-4 lg:grid-cols-2">
+                      <div className="rounded-[24px] border border-border bg-surface p-5">
+                        <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-textFaint">Identity</p>
+                        <dl className="mt-4">
+                          {detailFields.slice(0, 6).map((field) => (
+                            <DetailField key={field.label} label={field.label} value={field.value} />
+                          ))}
+                        </dl>
+                      </div>
+                      <div className="rounded-[24px] border border-border bg-surface p-5">
+                        <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-textFaint">Inventory details</p>
+                        <dl className="mt-4">
+                          {detailFields.slice(6).map((field) => (
+                            <DetailField key={field.label} label={field.label} value={field.value} />
+                          ))}
+                        </dl>
+                      </div>
                     </div>
                     {rawPublisher && rawPublisher !== publisher && (
-                      <p className="mt-3 text-sm text-muted">
+                      <p className="mt-4 text-sm leading-6 text-muted">
                         Raw package publisher metadata was normalized for readability.
                       </p>
                     )}
 
-                    <div className="mt-5 space-y-3">
+                    <div className="mt-6 space-y-3">
                       <div>
-                        <p className="text-xs font-semibold uppercase tracking-[0.22em] text-textFaint">Related install traces</p>
-                        <p className="mt-2 text-sm text-muted">
+                        <p className="text-xs font-semibold uppercase tracking-[0.24em] text-textFaint">Related install traces</p>
+                        <p className="mt-2 text-sm leading-6 text-muted">
                           Alternate installs, launchers, and supporting records grouped under this app.
                         </p>
                       </div>
@@ -216,11 +265,11 @@ export function AppCard({
                       )}
 
                       {relatedItems.map((child: InventoryItem) => (
-                        <div key={child.artifact_id} className="rounded-2xl border border-border bg-surface px-4 py-3">
+                        <div key={child.artifact_id} className="rounded-[22px] border border-border bg-surface px-4 py-4">
                           <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
                             <div className="min-w-0">
                               <div className="flex flex-wrap items-center gap-2">
-                                <p className="font-medium">{child.name}</p>
+                                <p className="font-medium text-foreground">{child.name}</p>
                                 <StatusPill label={relatedItemKind(child)} tone={!child.owner_artifact_id ? "brand" : "muted"} />
                               </div>
                               <p className="mt-1 text-sm text-muted">
@@ -237,15 +286,17 @@ export function AppCard({
                     </div>
                   </div>
 
-                  <ExecutionTimeline
-                    key={job?.id || "empty"}
-                    job={job}
-                    title="Removal session"
-                    emptyMessage="Queue an uninstall to stream the execution timeline here."
-                    events={events}
-                    streaming={streaming}
-                    progress={progress}
-                  />
+                  <div className="space-y-4">
+                    <ExecutionTimeline
+                      key={job?.id || "empty"}
+                      job={job}
+                      title="Removal session"
+                      emptyMessage="Queue an uninstall to stream the execution timeline here."
+                      events={events}
+                      streaming={streaming}
+                      progress={progress}
+                    />
+                  </div>
                 </div>
               </motion.div>
             )}
