@@ -23,7 +23,7 @@ import { StatusPill } from "./StatusPill";
 
 function SummaryMetric({ label, value }: { label: string; value: string }) {
   return (
-    <div className="min-w-[110px] border-l border-border pl-4 first:min-w-[96px] first:border-l-0 first:pl-0">
+    <div className="min-w-[92px] border-l border-border pl-4 first:border-l-0 first:pl-0">
       <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-textFaint">{label}</p>
       <p className="mt-1 text-sm font-semibold text-foreground md:text-[15px]">{value}</p>
     </div>
@@ -93,17 +93,10 @@ export function AppCard({
     { label: "Size", value: formatBytes(card.totalSizeBytes) },
     { label: "Seen", value: formatDateCompact(card.parent.last_seen_at) },
   ];
-  const summaryStateCopy =
-    queueing || ["pending", "executing"].includes(job?.status || "")
-      ? `${progress.phaseLabel} · ${progress.headline}`
-      : `Installed ${formatDateOnly(card.parent.install_date)} · ${relatedCount} related record${relatedCount === 1 ? "" : "s"}`;
-  const leftPanelStyle = {
+  const isActive = queueing || ["pending", "executing"].includes(job?.status || "");
+  const cardSurfaceStyle = {
     background:
-      "radial-gradient(circle at top left, var(--brand-soft), transparent 38%), linear-gradient(180deg, var(--surface-strong) 0%, var(--surface-muted) 100%)",
-  };
-  const rightPanelStyle = {
-    background:
-      "linear-gradient(180deg, var(--surface) 0%, var(--surface-muted) 100%)",
+      "radial-gradient(circle at top left, var(--brand-soft), transparent 30%), linear-gradient(180deg, var(--surface-strong) 0%, var(--surface) 100%)",
   };
 
   return (
@@ -113,68 +106,58 @@ export function AppCard({
         containIntrinsicSize: "0 220px",
       }}
     >
-      <motion.div className="surface-card-strong rounded-[32px] p-4 md:p-5">
+      <motion.div className="surface-card-strong rounded-[32px]" style={cardSurfaceStyle}>
         <div className="flex flex-col gap-4">
-          <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_280px]">
-            <div className="overflow-hidden rounded-[28px] border border-border px-5 py-5 md:px-6 md:py-6" style={leftPanelStyle}>
+          <div className="px-5 py-5 md:px-6 md:py-6">
+            <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
               <div className="flex min-w-0 items-start gap-4">
                 <div
                   className="flex size-12 shrink-0 items-center justify-center rounded-[18px] border border-border text-brand shadow-[0_18px_30px_rgba(15,111,255,0.12)]"
-                  style={{ background: "linear-gradient(180deg, var(--surface-strong) 0%, var(--surface) 100%)" }}
+                  style={{ background: "linear-gradient(180deg, var(--surface-strong) 0%, var(--surface-muted) 100%)" }}
                 >
                   <Package2 className="size-5" />
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h4 className="truncate text-xl font-semibold tracking-[-0.03em] md:text-[1.6rem]">{card.parent.name}</h4>
+                    <h4 className="truncate text-xl font-semibold tracking-[-0.03em] md:text-[1.5rem]">{card.parent.name}</h4>
                     <StatusPill label={progress.badgeLabel} tone={progress.badgeTone} />
                     <StatusPill label={scopeLabel} tone={scopeTone} />
                   </div>
+
                   <div className="mt-2 flex flex-wrap items-center gap-2.5 text-sm">
                     <span className="inline-flex items-center rounded-full border border-border bg-surface px-3 py-1 font-medium text-textMuted">
                       {installSource}
                     </span>
                     {publisher && <span className="font-medium text-textMuted">{publisher}</span>}
                   </div>
+
                   <div className="mt-5 flex flex-wrap gap-x-5 gap-y-3">
                     {topMetrics.map((metric) => (
                       <SummaryMetric key={metric.label} label={metric.label} value={metric.value} />
                     ))}
                   </div>
+
                   <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted">
                     <span>Installed {formatDateOnly(card.parent.install_date)}</span>
                     <span>{relatedCount} related record{relatedCount === 1 ? "" : "s"}</span>
                     {expanded && card.endpoint?.hostname && <span>Endpoint {card.endpoint.hostname}</span>}
                   </div>
-                  <p className="mt-4 text-sm leading-6 text-muted">{summaryStateCopy}</p>
+
+                  {isActive && (
+                    <p className="mt-4 text-sm leading-6 text-muted">
+                      {progress.phaseLabel} · {progress.headline}
+                    </p>
+                  )}
                 </div>
               </div>
-            </div>
 
-            <div className="surface-muted flex flex-col justify-between rounded-[28px] p-5 md:p-6" style={rightPanelStyle}>
-              <div>
-                <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-textFaint">Current state</p>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <StatusPill label={progress.badgeLabel} tone={progress.badgeTone} />
-                  <StatusPill label={scopeLabel} tone={scopeTone} />
-                </div>
-                <p className="mt-4 text-base font-semibold tracking-[-0.02em] text-foreground">
-                  {queueing || ["pending", "executing"].includes(job?.status || "") ? progress.phaseLabel : "Ready for action"}
-                </p>
-                <p className="mt-2 text-sm leading-6 text-muted">
-                  {queueing || ["pending", "executing"].includes(job?.status || "")
-                    ? progress.headline
-                    : "Review details, linked records, and ownership before removing this software."}
-                </p>
-              </div>
-
-              <div className="mt-5 flex flex-wrap gap-2 xl:flex-col xl:items-stretch">
+              <div className="flex w-full shrink-0 flex-wrap items-center gap-2 xl:w-auto xl:justify-end">
                 <button
                   type="button"
                   onClick={onUninstall}
-                  disabled={queueing || ["pending", "executing"].includes(job?.status || "")}
+                  disabled={isActive}
                   className={`rounded-[18px] px-4 py-3 text-sm font-semibold transition ${
-                    queueing || ["pending", "executing"].includes(job?.status || "")
+                    isActive
                       ? "cursor-wait bg-brandSoft text-brand"
                       : "bg-brand text-white shadow-[0_18px_32px_rgba(15,111,255,0.24)] hover:brightness-105"
                   }`}
@@ -209,7 +192,7 @@ export function AppCard({
                 transition={{ duration: 0.18, ease: "easeOut" }}
                 className="overflow-hidden"
               >
-                <div className="grid gap-4 pt-2 xl:grid-cols-[minmax(0,1.2fr)_minmax(320px,0.88fr)]">
+                <div className="grid gap-4 border-t border-border px-5 pb-5 pt-5 md:px-6 md:pb-6 md:pt-6 xl:grid-cols-[minmax(0,1.2fr)_minmax(320px,0.88fr)]">
                   <div className="surface-muted rounded-[28px] p-5 md:p-6">
                     <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
                       <div>
