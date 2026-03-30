@@ -244,6 +244,87 @@ def _bind_package_family_components(artifacts: List[SoftwareArtifact]) -> None:
             break
 
 
+def _bind_user_tool_components(artifacts: List[SoftwareArtifact], raw_records: List[RawDiscoveryRecord]) -> None:
+    cli_owner_by_name: Dict[str, SoftwareArtifact] = {}
+    cli_owner_scope: Dict[str, tuple[str | None, str | None]] = {}
+
+    for artifact, record in zip(artifacts, raw_records):
+        if artifact.install_type == "npm_package":
+            aliases = [str(name).lower() for name in record.raw_metadata.get("bin_names", [])]
+        elif artifact.install_type == "pip_package":
+            aliases = [str(name).lower() for name in record.raw_metadata.get("cli_names", [])]
+        elif artifact.install_type == "cargo_package":
+            aliases = [artifact.name.lower()]
+        else:
+            aliases = []
+
+        for alias in aliases:
+            if not alias:
+                continue
+            existing = cli_owner_by_name.get(alias)
+            if existing and _priority(existing) <= _priority(artifact):
+                continue
+            cli_owner_by_name[alias] = artifact
+            cli_owner_scope[alias] = (artifact.install_scope, artifact.owner_user)
+
+    for artifact, record in zip(artifacts, raw_records):
+        if artifact.install_type != "portable_binary":
+            continue
+        if artifact.owner_artifact_id:
+            continue
+
+        candidate_owner = cli_owner_by_name.get(artifact.name.lower())
+        if candidate_owner is None or candidate_owner.artifact_id == artifact.artifact_id:
+            continue
+
+        expected_scope, expected_owner = cli_owner_scope.get(artifact.name.lower(), (None, None))
+        if expected_scope and artifact.install_scope != expected_scope:
+            continue
+        if expected_owner and artifact.owner_user and expected_owner != artifact.owner_user:
+            continue
+
+        artifact.owner_artifact_id = candidate_owner.artifact_id
+        if artifact.artifact_role in {"application", "tool"}:
+            artifact.artifact_role = "component"
+
+
+def _bind_desktop_entry_components(artifacts: List[SoftwareArtifact], raw_records: List[RawDiscoveryRecord]) -> None:
+    artifact_by_id = {artifact.artifact_id: artifact for artifact in artifacts}
+    owner_by_exec_path: Dict[str, SoftwareArtifact] = {}
+
+    for artifact, record in zip(artifacts, raw_records):
+        if artifact.install_type not in {"portable_binary", "npm_package", "pip_package", "cargo_package"}:
+            continue
+        primary_path = artifact.primary_path or ""
+        if not primary_path or os.path.isdir(primary_path):
+            continue
+
+        top_owner = artifact
+        while top_owner.owner_artifact_id and top_owner.owner_artifact_id in artifact_by_id:
+            top_owner = artifact_by_id[top_owner.owner_artifact_id]
+
+        for candidate_path in {primary_path, str(record.raw_metadata.get("real_path", "")).strip()}:
+            if not candidate_path:
+                continue
+            owner_by_exec_path[candidate_path] = top_owner
+            owner_by_exec_path[os.path.realpath(candidate_path)] = top_owner
+
+    for artifact, record in zip(artifacts, raw_records):
+        if artifact.install_type != "desktop_gui_app":
+            continue
+        if artifact.owner_artifact_id:
+            continue
+
+        for candidate_path in _resolve_candidate_paths(record):
+            candidate_owner = owner_by_exec_path.get(candidate_path) or owner_by_exec_path.get(os.path.realpath(candidate_path))
+            if candidate_owner is None or candidate_owner.artifact_id == artifact.artifact_id:
+                continue
+            artifact.owner_artifact_id = candidate_owner.artifact_id
+            if artifact.artifact_role in {"application", "tool"}:
+                artifact.artifact_role = "component"
+            break
+
+
 def _build_software_pairs(raw_records: List[RawDiscoveryRecord]) -> Tuple[List[SoftwareArtifact], Dict[str, list]]:
     normalizer = ArtifactNormalizer()
     graph = normalizer.normalize(raw_records)
@@ -252,6 +333,8 @@ def _build_software_pairs(raw_records: List[RawDiscoveryRecord]) -> Tuple[List[S
     _bind_package_family_components(software_artifacts)
     if len(software_artifacts) == len(software_records):
         _bind_owned_components(software_artifacts, software_records)
+        _bind_user_tool_components(software_artifacts, software_records)
+        _bind_desktop_entry_components(software_artifacts, software_records)
     return software_artifacts, graph
 
 

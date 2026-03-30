@@ -11,10 +11,17 @@ class ArtifactNormalizer:
     def __init__(self):
         pass
 
-    def _artifact_role(self, install_type_hint: str, raw_name: str) -> str:
+    def _artifact_role(self, install_type_hint: str, raw_name: str, raw_metadata: dict | None = None) -> str:
         normalized_name = raw_name.lower()
+        raw_metadata = raw_metadata or {}
 
-        if install_type_hint in {"pip_package", "npm_package"}:
+        if install_type_hint == "pip_package":
+            if raw_metadata.get("cli_names"):
+                return "tool"
+            return "library"
+        if install_type_hint == "npm_package":
+            if raw_metadata.get("bin_names"):
+                return "tool"
             return "library"
         if install_type_hint == "cargo_package":
             return "tool"
@@ -129,7 +136,7 @@ class ArtifactNormalizer:
                 # Default safety mapping for confidence scores
                 base_confidence = 1.0 if (r.install_type_hint != "portable_binary" and "package" not in r.install_type_hint) else 0.8
                 normalized_name = r.raw_name.lower().replace(" ", "-")
-                artifact_role = self._artifact_role(r.install_type_hint, r.raw_name)
+                artifact_role = self._artifact_role(r.install_type_hint, r.raw_name, r.raw_metadata)
                 size_bytes = self._coerce_size_bytes(r.raw_metadata)
                 install_date = self._coerce_install_date(r.raw_metadata)
                 install_scope, owner_user = self._install_scope_and_owner(r)

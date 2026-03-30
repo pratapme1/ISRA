@@ -1,6 +1,7 @@
 import subprocess
-import uuid
 import re
+import os
+import glob
 from typing import List
 from datetime import datetime
 
@@ -11,6 +12,17 @@ from src.agent.collectors.base import Collector
 
 class LinuxCargoCollector(Collector):
     """Discovers Rust packages managed globally by Cargo."""
+
+    def _binary_path_for(self, name: str) -> str | None:
+        candidate_patterns = [
+            f"/home/*/.cargo/bin/{name}",
+            f"/root/.cargo/bin/{name}",
+        ]
+        for pattern in candidate_patterns:
+            for path in glob.glob(pattern):
+                if os.path.exists(path):
+                    return path
+        return None
     
     def collector_id(self) -> str:
         return "linux_cargo_collector"
@@ -43,12 +55,15 @@ class LinuxCargoCollector(Collector):
                             platform="linux",
                             raw_name=name.lower(),
                             raw_version=version,
-                            raw_path=None,
+                            raw_path=self._binary_path_for(name),
                             install_type_hint="cargo_package",
-                            raw_metadata={"source": "cargo_install"},
+                            raw_metadata={
+                                "source": "cargo_install",
+                                "cli_names": [name.lower()],
+                            },
                             collected_at=datetime.utcnow()
                         ))
-        except Exception as e:
+        except Exception:
             pass
             
         return records
