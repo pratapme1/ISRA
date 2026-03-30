@@ -27,11 +27,46 @@ export function taskStillAppliesToItem(item: Pick<InventoryItem, "last_seen_at">
 }
 
 export function formatInstallType(installType?: string | null) {
+  const labels: Record<string, string> = {
+    apt_package: "APT package",
+    rpm_package: "RPM package",
+    pacman_package: "Pacman package",
+    snap_package: "Snap app",
+    flatpak_app: "Flatpak app",
+    cargo_package: "Cargo tool",
+    portable_binary: "Portable binary",
+    desktop_gui_app: "Desktop entry",
+    pip_package: "Python package",
+    npm_package: "Node package",
+  };
+  if (installType && labels[installType]) return labels[installType];
   return (installType || "unknown")
     .replace(/_/g, " ")
     .replace(" package", "")
     .replace(" app", "")
     .replace(/\b\w/g, (value) => value.toUpperCase());
+}
+
+export function normalizePublisher(publisher?: string | null) {
+  if (!publisher) return null;
+  const trimmed = publisher.trim();
+  if (!trimmed || trimmed.toLowerCase() === "unknown") return null;
+  return trimmed;
+}
+
+export function formatScopeLabel(item: Pick<InventoryItem, "install_scope" | "owner_user">) {
+  const scope = (item.install_scope || "").toLowerCase();
+  if (scope === "user") return "User";
+  if (scope === "system") return "System";
+  if ((item.owner_user || "").toLowerCase() === "root") return "System";
+  return "Unknown";
+}
+
+export function formatOwnerLabel(item: Pick<InventoryItem, "install_scope" | "owner_user">) {
+  const owner = item.owner_user?.trim();
+  if (owner) return owner === "root" ? "root" : owner;
+  if ((item.install_scope || "").toLowerCase() === "system") return "root";
+  return "Not captured";
 }
 
 export function formatBytes(bytes?: number | null) {
@@ -50,6 +85,15 @@ export function formatDate(value?: string | null) {
   if (!value) return "Unknown";
   try {
     return new Date(value).toLocaleString();
+  } catch {
+    return value;
+  }
+}
+
+export function formatDateOnly(value?: string | null) {
+  if (!value) return "Not captured";
+  try {
+    return new Date(value).toLocaleDateString();
   } catch {
     return value;
   }

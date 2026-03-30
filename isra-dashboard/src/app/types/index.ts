@@ -3,6 +3,7 @@ import { Package2, Server, TerminalSquare } from "lucide-react";
 export type ThemeMode = "system" | "light" | "dark";
 export type NavTab = "Apps" | "Fleet" | "Logs";
 export type AppStatusFilter = "All" | "Active" | "Attention";
+export type InventoryScopeFilter = "All installs" | "System" | "User" | "Root-owned" | "Unknown";
 export type SortMode = "Name" | "Recent" | "Size";
 
 export interface InventoryItem {
@@ -16,6 +17,8 @@ export interface InventoryItem {
   publisher?: string | null;
   install_type?: string | null;
   artifact_role?: string | null;
+  install_scope?: string | null;
+  owner_user?: string | null;
   risk_level: string;
   size_bytes?: number | null;
   install_date?: string | null;

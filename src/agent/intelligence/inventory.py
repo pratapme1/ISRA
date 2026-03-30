@@ -295,6 +295,8 @@ def build_inventory_snapshot(raw_records: List[RawDiscoveryRecord], include_comp
                 "decision": decision["decision"],
                 "size_bytes": artifact.size_bytes,
                 "install_date": artifact.install_date,
+                "install_scope": artifact.install_scope,
+                "owner_user": artifact.owner_user,
             }
         )
 

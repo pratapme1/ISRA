@@ -3,12 +3,13 @@
 import { AlertTriangle } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { startTransition, useCallback, useMemo, useState } from "react";
-import { fetchControlJson, inventoryTaskKey, taskStillAppliesToItem } from "./lib/utils";
+import { fetchControlJson, formatScopeLabel, inventoryTaskKey, taskStillAppliesToItem } from "./lib/utils";
 import { mergeJobs } from "./lib/jobs";
 import type {
   AppStatusFilter,
   ControlPlaneSnapshot,
   InventoryCard,
+  InventoryScopeFilter,
   InventoryItem,
   JobRecord,
   NavTab,
@@ -45,12 +46,20 @@ function inventoryPriority(item: InventoryItem) {
   return INSTALL_TYPE_PRIORITY[item.install_type || ""] ?? 100;
 }
 
+function matchesScopeFilter(item: InventoryItem, scopeFilter: InventoryScopeFilter) {
+  const scopeLabel = formatScopeLabel(item);
+  if (scopeFilter === "All installs") return true;
+  if (scopeFilter === "Root-owned") return (item.owner_user || "").toLowerCase() === "root";
+  return scopeLabel === scopeFilter;
+}
+
 export default function Dashboard() {
   const [activeTab, setActiveTab] = useState<NavTab>("Apps");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<AppStatusFilter>("All");
+  const [scopeFilter, setScopeFilter] = useState<InventoryScopeFilter>("All installs");
   const [sortMode, setSortMode] = useState<SortMode>("Recent");
   const [queueingKeys, setQueueingKeys] = useState<string[]>([]);
   const [expandedCards, setExpandedCards] = useState<string[]>([]);
@@ -156,18 +165,44 @@ export default function Dashboard() {
     return map;
   }, [cards, jobs]);
 
+  const inventorySummary = useMemo(() => {
+    const systemCount = cards.filter((card) => formatScopeLabel(card.parent) === "System").length;
+    const userCount = cards.filter((card) => formatScopeLabel(card.parent) === "User").length;
+    const rootOwnedCount = cards.filter((card) => (card.parent.owner_user || "").toLowerCase() === "root").length;
+    const attentionCount = cards.filter((card) => {
+      const job = relevantJobsByCard.get(card.parent.artifact_id);
+      return Boolean(job?.status === "failed" || ["critical", "high"].includes(card.parent.risk_level));
+    }).length;
+
+    return {
+      total: cards.length,
+      systemCount,
+      userCount,
+      rootOwnedCount,
+      attentionCount,
+    };
+  }, [cards, relevantJobsByCard]);
+
   const filteredCards = useMemo(() => {
     return [...cards]
       .filter((card) => {
         const haystacks = [
           card.parent.name,
+          card.parent.normalized_name || "",
           card.parent.publisher || "",
+          card.parent.install_type || "",
+          card.parent.install_scope || "",
+          card.parent.owner_user || "",
           card.endpoint?.hostname || "",
-          ...card.children.map((child) => `${child.name} ${child.publisher || ""}`),
+          ...card.children.map(
+            (child) =>
+              `${child.name} ${child.normalized_name || ""} ${child.publisher || ""} ${child.install_type || ""} ${child.install_scope || ""} ${child.owner_user || ""}`,
+          ),
         ]
           .join(" ")
           .toLowerCase();
         if (normalizedSearchQuery && !haystacks.includes(normalizedSearchQuery)) return false;
+        if (!matchesScopeFilter(card.parent, scopeFilter)) return false;
         const job = relevantJobsByCard.get(card.parent.artifact_id);
         if (statusFilter === "Active") {
           return (
@@ -187,7 +222,7 @@ export default function Dashboard() {
         const rightTs = new Date(right.parent.last_seen_at || right.parent.install_date || 0).getTime();
         return rightTs - leftTs;
       });
-  }, [cards, normalizedSearchQuery, queueingKeySet, relevantJobsByCard, sortMode, statusFilter]);
+  }, [cards, normalizedSearchQuery, queueingKeySet, relevantJobsByCard, scopeFilter, sortMode, statusFilter]);
 
   const findExistingTask = useCallback((snapshot: ControlPlaneSnapshot | null, item: InventoryItem) => {
     if (!snapshot) return null;
@@ -390,11 +425,15 @@ export default function Dashboard() {
                 {activeTab === "Apps" && (
                   <ErrorBoundary>
                     <AppsView
+                      allCards={cards}
                       cards={filteredCards}
+                      inventorySummary={inventorySummary}
                       search={search}
                       setSearch={handleSearchChange}
                       statusFilter={statusFilter}
                       setStatusFilter={setStatusFilter}
+                      scopeFilter={scopeFilter}
+                      setScopeFilter={setScopeFilter}
                       sortMode={sortMode}
                       setSortMode={setSortMode}
                       expandedCards={expandedCards}

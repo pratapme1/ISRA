@@ -1,4 +1,5 @@
 import hashlib
+import pwd
 import uuid
 from typing import List, Dict
 from datetime import datetime
@@ -72,6 +73,51 @@ class ArtifactNormalizer:
             return datetime.utcfromtimestamp(int(install_text)).strftime("%Y-%m-%d")
         return install_text
 
+    def _owner_from_path(self, raw_path: str | None) -> str | None:
+        if not raw_path:
+            return None
+        normalized_path = raw_path.strip()
+        if normalized_path.startswith("/home/"):
+            parts = normalized_path.split("/")
+            if len(parts) >= 3 and parts[2]:
+                return parts[2]
+        if normalized_path.startswith("/root/"):
+            return "root"
+        return None
+
+    def _owner_from_uid(self, raw_metadata: dict) -> str | None:
+        uid = raw_metadata.get("uid")
+        if uid is None:
+            return None
+        try:
+            return pwd.getpwuid(int(uid)).pw_name
+        except Exception:
+            return str(uid)
+
+    def _install_scope_and_owner(self, record: RawDiscoveryRecord) -> tuple[str, str | None]:
+        owner_from_path = self._owner_from_path(record.raw_path)
+        owner_from_uid = self._owner_from_uid(record.raw_metadata)
+        owner = owner_from_path or owner_from_uid
+
+        if record.install_type_hint in {"apt_package", "rpm_package", "pacman_package", "snap_package"}:
+            return "system", "root"
+
+        if record.install_type_hint == "flatpak_app":
+            installation = str(record.raw_metadata.get("installation", "")).strip().lower()
+            if installation == "user":
+                return "user", owner
+            return "system", "root"
+
+        if record.raw_path and record.raw_path.startswith("/home/"):
+            return "user", owner
+
+        if record.install_type_hint in {"portable_binary", "desktop_gui_app"}:
+            if owner and owner != "root":
+                return "user", owner
+            return "system", owner or "root"
+
+        return "system", owner
+
     def normalize(self, raw_records: List[RawDiscoveryRecord]) -> Dict[str, list]:
         """Convert raw discovery records into canonical models."""
         software_artifacts = []
@@ -86,6 +132,7 @@ class ArtifactNormalizer:
                 artifact_role = self._artifact_role(r.install_type_hint, r.raw_name)
                 size_bytes = self._coerce_size_bytes(r.raw_metadata)
                 install_date = self._coerce_install_date(r.raw_metadata)
+                install_scope, owner_user = self._install_scope_and_owner(r)
 
                 sa = SoftwareArtifact(
                     artifact_id=self._stable_artifact_id(r, normalized_name),
@@ -99,9 +146,9 @@ class ArtifactNormalizer:
                     device_id=r.device_id,
                     install_type=r.install_type_hint,
                     primary_path=r.raw_path,
-                    install_scope="system",
+                    install_scope=install_scope,
                     sha256=None,
-                    owner_user=None,
+                    owner_user=owner_user,
                     status="present",
                     size_bytes=size_bytes,
                     install_date=install_date,

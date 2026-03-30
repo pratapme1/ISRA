@@ -47,6 +47,8 @@ CREATE TABLE IF NOT EXISTS isra.inventory (
     owner_artifact_id TEXT,
     normalized_name TEXT,
     artifact_role TEXT DEFAULT 'application',
+    install_scope TEXT,
+    owner_user TEXT,
     name TEXT NOT NULL,
     version TEXT,
     publisher TEXT,
@@ -63,6 +65,8 @@ ALTER TABLE isra.inventory ADD COLUMN IF NOT EXISTS artifact_id TEXT;
 ALTER TABLE isra.inventory ADD COLUMN IF NOT EXISTS owner_artifact_id TEXT;
 ALTER TABLE isra.inventory ADD COLUMN IF NOT EXISTS normalized_name TEXT;
 ALTER TABLE isra.inventory ADD COLUMN IF NOT EXISTS artifact_role TEXT DEFAULT 'application';
+ALTER TABLE isra.inventory ADD COLUMN IF NOT EXISTS install_scope TEXT;
+ALTER TABLE isra.inventory ADD COLUMN IF NOT EXISTS owner_user TEXT;
 ALTER TABLE isra.inventory ADD COLUMN IF NOT EXISTS status TEXT DEFAULT 'present';
 ALTER TABLE isra.inventory ADD COLUMN IF NOT EXISTS last_seen_at TIMESTAMP WITH TIME ZONE DEFAULT NOW();
 ALTER TABLE isra.inventory DROP CONSTRAINT IF EXISTS inventory_endpoint_id_name_version_key;

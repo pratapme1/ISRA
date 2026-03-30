@@ -279,7 +279,7 @@ class ControlPlaneStore:
         effective_endpoint_ids = {row.get("id") for row in self.list_endpoints() if row.get("id")}
         rows = self._fetch_all(
             "/rest/v1/inventory"
-            "?select=artifact_id,owner_artifact_id,endpoint_id,name,normalized_name,version,publisher,install_type,artifact_role,risk_level,size_bytes,install_date,last_seen_at"
+            "?select=artifact_id,owner_artifact_id,endpoint_id,name,normalized_name,version,publisher,install_type,artifact_role,install_scope,owner_user,risk_level,size_bytes,install_date,last_seen_at"
             "&order=risk_level.asc,name.asc"
             "&status=eq.present&artifact_id=not.is.null",
         )
@@ -700,6 +700,8 @@ class ControlPlaneStore:
                     "artifact_id": artifact_id,
                     "normalized_name": artifact.get("normalized_name"),
                     "artifact_role": artifact.get("artifact_role", "application"),
+                    "install_scope": artifact.get("install_scope"),
+                    "owner_user": artifact.get("owner_user"),
                     "name": artifact["name"],
                     "version": artifact.get("version"),
                     "publisher": artifact.get("publisher"),
@@ -1147,6 +1149,8 @@ class ArtifactRecord(BaseModel):
     install_type: Optional[str] = None
     normalized_name: Optional[str] = None
     artifact_role: Optional[str] = "application"
+    install_scope: Optional[str] = None
+    owner_user: Optional[str] = None
     version: Optional[str] = None
     publisher: Optional[str] = None
     owner_artifact_id: Optional[str] = None

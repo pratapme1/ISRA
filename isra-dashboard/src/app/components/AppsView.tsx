@@ -4,13 +4,39 @@ import { CheckCircle2, LoaderCircle, RefreshCw, Search } from "lucide-react";
 import { memo, useMemo, useState } from "react";
 import { formatDate } from "../lib/utils";
 import { inventoryTaskKey } from "../lib/utils";
-import type { AppStatusFilter, InventoryCard, InventoryItem, JobRecord, SortMode, WorkerScanStatus } from "../types";
+import type {
+  AppStatusFilter,
+  InventoryCard,
+  InventoryItem,
+  InventoryScopeFilter,
+  JobRecord,
+  SortMode,
+  WorkerScanStatus,
+} from "../types";
 import { AppCard } from "./AppCard";
 import { EmptyState } from "./EmptyState";
 import { SkeletonGrid } from "./SkeletonCard";
 import { StatusPill } from "./StatusPill";
 
 const INITIAL_VISIBLE_CARDS = 120;
+
+function SummaryTile({
+  label,
+  value,
+  hint,
+}: {
+  label: string;
+  value: string;
+  hint: string;
+}) {
+  return (
+    <div className="surface-card rounded-[24px] p-4">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-textFaint">{label}</p>
+      <p className="mt-3 text-2xl font-semibold text-foreground">{value}</p>
+      <p className="mt-2 text-sm text-muted">{hint}</p>
+    </div>
+  );
+}
 
 const AppsCardGrid = memo(function AppsCardGrid({
   cards,
@@ -107,11 +133,15 @@ function PaginatedApps({
 }
 
 export function AppsView({
+  allCards,
   cards,
+  inventorySummary,
   search,
   setSearch,
   statusFilter,
   setStatusFilter,
+  scopeFilter,
+  setScopeFilter,
   sortMode,
   setSortMode,
   expandedCards,
@@ -124,11 +154,21 @@ export function AppsView({
   scanTriggering,
   worker,
 }: {
+  allCards: InventoryCard[];
   cards: InventoryCard[];
+  inventorySummary: {
+    total: number;
+    systemCount: number;
+    userCount: number;
+    rootOwnedCount: number;
+    attentionCount: number;
+  };
   search: string;
   setSearch: (value: string) => void;
   statusFilter: AppStatusFilter;
   setStatusFilter: (value: AppStatusFilter) => void;
+  scopeFilter: InventoryScopeFilter;
+  setScopeFilter: (value: InventoryScopeFilter) => void;
   sortMode: SortMode;
   setSortMode: (value: SortMode) => void;
   expandedCards: string[];
@@ -142,7 +182,38 @@ export function AppsView({
   worker: WorkerScanStatus | null;
 }) {
   const scanRunning = Boolean(worker?.in_progress);
-  const paginationKey = `${search}::${statusFilter}::${sortMode}`;
+  const paginationKey = `${search}::${statusFilter}::${scopeFilter}::${sortMode}`;
+  const scopeOptions: InventoryScopeFilter[] = ["All installs", "System", "User", "Root-owned", "Unknown"];
+  const statusOptions: Array<{ value: AppStatusFilter; label: string }> = [
+    { value: "All", label: "All apps" },
+    { value: "Active", label: "Removal activity" },
+    { value: "Attention", label: "Needs attention" },
+  ];
+  const summaryCards = useMemo(
+    () => [
+      {
+        label: "Logical apps",
+        value: inventorySummary.total.toLocaleString(),
+        hint: "Primary app cards after deduplication and grouping.",
+      },
+      {
+        label: "System installed",
+        value: inventorySummary.systemCount.toLocaleString(),
+        hint: "Apps managed at the machine level.",
+      },
+      {
+        label: "User installed",
+        value: inventorySummary.userCount.toLocaleString(),
+        hint: "Apps discovered under a user scope.",
+      },
+      {
+        label: "Root owned",
+        value: inventorySummary.rootOwnedCount.toLocaleString(),
+        hint: "Records whose owner is explicitly root.",
+      },
+    ],
+    [inventorySummary],
+  );
 
   return (
     <div className="space-y-6">
@@ -151,7 +222,8 @@ export function AppsView({
           <p className="text-xs font-semibold uppercase tracking-[0.24em] text-textFaint">Apps</p>
           <h3 className="mt-2 text-2xl font-semibold md:text-3xl">Installed software</h3>
           <p className="mt-2 max-w-2xl text-sm text-muted">
-            Open a card to inspect linked items or watch a removal.
+            Each card represents one logical app. Expand a card to inspect install source, scope, ownership,
+            related traces, and removal activity.
           </p>
         </div>
         <div
@@ -162,6 +234,12 @@ export function AppsView({
           {loading ? <LoaderCircle className="size-4 animate-spin" /> : <CheckCircle2 className="size-4" />}
           {loading ? "Refreshing" : "Ready"}
         </div>
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        {summaryCards.map((summary) => (
+          <SummaryTile key={summary.label} label={summary.label} value={summary.value} hint={summary.hint} />
+        ))}
       </div>
 
       <div className="surface-card flex flex-col gap-3 rounded-[28px] p-4 md:flex-row md:items-center md:justify-between">
@@ -178,7 +256,7 @@ export function AppsView({
                 : "No completed scan yet"}
             </span>
             {typeof worker?.last_sync_artifact_count === "number" && worker.last_sync_artifact_count > 0 && (
-              <span className="text-sm text-muted">· {worker.last_sync_artifact_count} artifacts</span>
+              <span className="text-sm text-muted">· {worker.last_sync_artifact_count} records discovered</span>
             )}
           </div>
           {worker?.last_sync_error && !scanRunning && (
@@ -202,38 +280,86 @@ export function AppsView({
         </button>
       </div>
 
-      <div className="surface-card flex flex-col gap-3 rounded-[28px] p-4 md:flex-row md:items-center md:p-5">
-        <label className="relative flex-1">
+      <div className="surface-card space-y-4 rounded-[28px] p-4 md:p-5">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-textFaint">Explore inventory</p>
+            <p className="mt-2 text-sm text-muted">
+              Search apps, publishers, package names, owners, and related traces. Use the filters to separate system,
+              user, and root-owned installs.
+            </p>
+          </div>
+          <div className="rounded-2xl bg-surfaceInset px-4 py-3 text-sm text-textMuted">
+            Showing {cards.length.toLocaleString()} of {allCards.length.toLocaleString()} apps
+            {inventorySummary.attentionCount > 0 ? ` · ${inventorySummary.attentionCount} need attention` : ""}
+          </div>
+        </div>
+
+        <label className="relative block">
           <Search className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-textFaint" />
           <input
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search apps"
+            placeholder="Search by app, publisher, package name, endpoint, or owner"
             className="w-full rounded-2xl border border-border bg-surfaceInset py-3 pl-11 pr-4 text-sm outline-none transition focus:border-brand"
           />
         </label>
-        <div className="flex flex-wrap gap-2">
-          {(["All", "Active", "Attention"] as AppStatusFilter[]).map((value) => (
-            <button
-              key={value}
-              type="button"
-              onClick={() => setStatusFilter(value)}
-              className={`rounded-2xl px-4 py-3 text-sm font-medium transition ${
-                statusFilter === value ? "bg-brand text-white" : "bg-surfaceInset text-textMuted hover:text-foreground"
-              }`}
+
+        <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_auto]">
+          <div className="space-y-3">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-textFaint">Removal state</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {statusOptions.map((option) => (
+                  <button
+                    key={option.value}
+                    type="button"
+                    onClick={() => setStatusFilter(option.value)}
+                    className={`rounded-2xl px-4 py-3 text-sm font-medium transition ${
+                      statusFilter === option.value
+                        ? "bg-brand text-white"
+                        : "bg-surfaceInset text-textMuted hover:text-foreground"
+                    }`}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-textFaint">Install scope</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {scopeOptions.map((option) => (
+                  <button
+                    key={option}
+                    type="button"
+                    onClick={() => setScopeFilter(option)}
+                    className={`rounded-2xl px-4 py-3 text-sm font-medium transition ${
+                      scopeFilter === option
+                        ? "bg-brand text-white"
+                        : "bg-surfaceInset text-textMuted hover:text-foreground"
+                    }`}
+                  >
+                    {option}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="min-w-[220px]">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-textFaint">Sort</p>
+            <select
+              value={sortMode}
+              onChange={(event) => setSortMode(event.target.value as SortMode)}
+              className="mt-2 w-full rounded-2xl border border-border bg-surfaceInset px-4 py-3 text-sm text-textMuted outline-none"
             >
-              {value}
-            </button>
-          ))}
-          <select
-            value={sortMode}
-            onChange={(event) => setSortMode(event.target.value as SortMode)}
-            className="rounded-2xl border border-border bg-surfaceInset px-4 py-3 text-sm text-textMuted outline-none"
-          >
-            <option value="Recent">Sort: Recent</option>
-            <option value="Name">Sort: Name</option>
-            <option value="Size">Sort: Size</option>
-          </select>
+              <option value="Recent">Recently seen</option>
+              <option value="Name">Name</option>
+              <option value="Size">Footprint</option>
+            </select>
+          </div>
         </div>
       </div>
 
@@ -242,7 +368,7 @@ export function AppsView({
       ) : cards.length === 0 ? (
         <EmptyState
           title="No apps match the current view"
-          description="Try clearing the search or switching the card filter."
+          description="Try clearing the search, widening the install-scope filter, or switching the removal-state filter."
         />
       ) : (
         <PaginatedApps
