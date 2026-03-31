@@ -13,26 +13,58 @@ import { StatusBadge } from "./StatusBadge";
 export function LogsView({
   jobs,
   endpointsById,
+  endpointOptions,
+  selectedEndpointId,
+  setSelectedEndpointId,
   expandedLogs,
   setExpandedLogs,
 }: {
   jobs: JobRecord[];
   endpointsById: Map<string, EndpointRecord>;
+  endpointOptions: Array<{ value: string; label: string }>;
+  selectedEndpointId: string;
+  setSelectedEndpointId: (value: string) => void;
   expandedLogs: string[];
   setExpandedLogs: (value: string[] | ((current: string[]) => string[])) => void;
 }) {
   const expandedSet = useMemo(() => new Set(expandedLogs), [expandedLogs]);
+  const selectedEndpoint = selectedEndpointId === "all" ? null : endpointsById.get(selectedEndpointId) || null;
 
   return (
     <div className="space-y-6">
-      <div>
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <div>
         <p className="text-xs font-semibold uppercase tracking-[0.24em] text-textFaint">Logs</p>
         <h3 className="mt-2 text-2xl font-semibold md:text-3xl">Removal history</h3>
+          {selectedEndpoint && (
+            <p className="mt-2 text-sm text-textMuted">
+              Showing logs for <span className="font-medium text-foreground">{selectedEndpoint.hostname}</span>
+            </p>
+          )}
+        </div>
+        <label className="block min-w-[240px]">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-textFaint">Device</p>
+          <select
+            value={selectedEndpointId}
+            onChange={(event) => setSelectedEndpointId(event.target.value)}
+            className="mt-2 w-full rounded-2xl border border-border bg-surfaceInset px-4 py-3 text-sm text-textMuted outline-none transition focus:border-brand focus:text-foreground"
+          >
+            {endpointOptions.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
       {jobs.length === 0 ? (
         <EmptyState
           title="No removal sessions recorded"
-          description="Once removals run, their timelines and verification output will appear here."
+          description={
+            selectedEndpoint
+              ? `No removal sessions are recorded for ${selectedEndpoint.hostname} yet.`
+              : "Once removals run, their timelines and verification output will appear here."
+          }
         />
       ) : (
         <div className="space-y-4">

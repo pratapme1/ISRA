@@ -2,7 +2,7 @@
 
 import { AlertTriangle } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
-import { startTransition, useCallback, useMemo, useState } from "react";
+import { startTransition, useCallback, useEffect, useMemo, useState } from "react";
 import { fetchControlJson, formatScopeLabel, inventoryTaskKey, taskStillAppliesToItem } from "./lib/utils";
 import { mergeJobs } from "./lib/jobs";
 import type {
@@ -38,6 +38,8 @@ const INSTALL_TYPE_PRIORITY: Record<string, number> = {
   npm_package: 5,
 };
 
+const ALL_ENDPOINTS = "all";
+
 function inventoryGroupKey(item: InventoryItem) {
   return `${item.endpoint_id}:${(item.normalized_name || item.name).toLowerCase()}`;
 }
@@ -61,6 +63,7 @@ export default function Dashboard() {
   const [statusFilter, setStatusFilter] = useState<AppStatusFilter>("All");
   const [scopeFilter, setScopeFilter] = useState<InventoryScopeFilter>("All installs");
   const [sortMode, setSortMode] = useState<SortMode>("Recent");
+  const [selectedEndpointId, setSelectedEndpointId] = useState<string>(ALL_ENDPOINTS);
   const [queueingKeys, setQueueingKeys] = useState<string[]>([]);
   const [expandedCards, setExpandedCards] = useState<string[]>([]);
   const [expandedLogs, setExpandedLogs] = useState<string[]>([]);
@@ -95,7 +98,17 @@ export default function Dashboard() {
     () => new Map(endpoints.map((endpoint) => [endpoint.id, endpoint])),
     [endpoints],
   );
-  const primaryWorker = useMemo(() => workers[0] || null, [workers]);
+  const workerByEndpointId = useMemo(
+    () => new Map(workers.map((worker) => [worker.endpoint_id, worker])),
+    [workers],
+  );
+
+  useEffect(() => {
+    if (selectedEndpointId === ALL_ENDPOINTS) return;
+    if (!endpointById.has(selectedEndpointId)) {
+      setSelectedEndpointId(ALL_ENDPOINTS);
+    }
+  }, [endpointById, selectedEndpointId]);
 
   const childrenByOwner = useMemo(() => {
     const map = new Map<string, InventoryItem[]>();
@@ -149,10 +162,49 @@ export default function Dashboard() {
     });
   }, [childrenByOwner, endpointById, inventory]);
 
+  const endpointOptions = useMemo(
+    () => [
+      { value: ALL_ENDPOINTS, label: "All devices" },
+      ...endpoints
+        .slice()
+        .sort((left, right) => left.hostname.localeCompare(right.hostname))
+        .map((endpoint) => ({
+          value: endpoint.id,
+          label: `${endpoint.hostname} · ${endpoint.id.slice(0, 8)}`,
+        })),
+    ],
+    [endpoints],
+  );
+
+  const scopedCards = useMemo(
+    () =>
+      selectedEndpointId === ALL_ENDPOINTS
+        ? cards
+        : cards.filter((card) => card.parent.endpoint_id === selectedEndpointId),
+    [cards, selectedEndpointId],
+  );
+
+  const scopedJobs = useMemo(
+    () =>
+      selectedEndpointId === ALL_ENDPOINTS
+        ? jobs
+        : jobs.filter((job) => job.endpoint_id === selectedEndpointId),
+    [jobs, selectedEndpointId],
+  );
+
+  const selectedEndpoint = useMemo(
+    () => (selectedEndpointId === ALL_ENDPOINTS ? null : endpointById.get(selectedEndpointId) || null),
+    [endpointById, selectedEndpointId],
+  );
+  const primaryWorker = useMemo(
+    () => (selectedEndpointId === ALL_ENDPOINTS ? workers[0] || null : workerByEndpointId.get(selectedEndpointId) || null),
+    [selectedEndpointId, workerByEndpointId, workers],
+  );
+
   const relevantJobsByCard = useMemo(() => {
     const map = new Map<string, JobRecord>();
-    for (const card of cards) {
-      const job = jobs.find((entry) => {
+    for (const card of scopedCards) {
+      const job = scopedJobs.find((entry) => {
         if (entry.endpoint_id !== card.parent.endpoint_id) return false;
         const matchesArtifact =
           Boolean(entry.artifact_id) && entry.artifact_id === card.parent.artifact_id;
@@ -163,28 +215,28 @@ export default function Dashboard() {
       if (job) map.set(card.parent.artifact_id, job);
     }
     return map;
-  }, [cards, jobs]);
+  }, [scopedCards, scopedJobs]);
 
   const inventorySummary = useMemo(() => {
-    const systemCount = cards.filter((card) => formatScopeLabel(card.parent) === "System").length;
-    const userCount = cards.filter((card) => formatScopeLabel(card.parent) === "User").length;
-    const rootOwnedCount = cards.filter((card) => (card.parent.owner_user || "").toLowerCase() === "root").length;
-    const attentionCount = cards.filter((card) => {
+    const systemCount = scopedCards.filter((card) => formatScopeLabel(card.parent) === "System").length;
+    const userCount = scopedCards.filter((card) => formatScopeLabel(card.parent) === "User").length;
+    const rootOwnedCount = scopedCards.filter((card) => (card.parent.owner_user || "").toLowerCase() === "root").length;
+    const attentionCount = scopedCards.filter((card) => {
       const job = relevantJobsByCard.get(card.parent.artifact_id);
       return Boolean(job?.status === "failed" || ["critical", "high"].includes(card.parent.risk_level));
     }).length;
 
     return {
-      total: cards.length,
+      total: scopedCards.length,
       systemCount,
       userCount,
       rootOwnedCount,
       attentionCount,
     };
-  }, [cards, relevantJobsByCard]);
+  }, [relevantJobsByCard, scopedCards]);
 
   const filteredCards = useMemo(() => {
-    return [...cards]
+    return [...scopedCards]
       .filter((card) => {
         const haystacks = [
           card.parent.name,
@@ -222,7 +274,7 @@ export default function Dashboard() {
         const rightTs = new Date(right.parent.last_seen_at || right.parent.install_date || 0).getTime();
         return rightTs - leftTs;
       });
-  }, [cards, normalizedSearchQuery, queueingKeySet, relevantJobsByCard, scopeFilter, sortMode, statusFilter]);
+  }, [normalizedSearchQuery, queueingKeySet, relevantJobsByCard, scopeFilter, scopedCards, sortMode, statusFilter]);
 
   const findExistingTask = useCallback((snapshot: ControlPlaneSnapshot | null, item: InventoryItem) => {
     if (!snapshot) return null;
@@ -294,7 +346,7 @@ export default function Dashboard() {
   const handleUninstall = useCallback(async (item: InventoryItem) => {
     const itemKey = inventoryTaskKey(item);
     const optimisticJobId = `optimistic-${itemKey}`;
-    const activeJob = jobs.find(
+    const activeJob = scopedJobs.find(
       (job) =>
         job.endpoint_id === item.endpoint_id &&
         ["pending", "executing"].includes(job.status) &&
@@ -371,7 +423,7 @@ export default function Dashboard() {
       setQueueingKeys((current) => current.filter((key) => key !== itemKey));
       setJobs((current) => current.filter((job) => job.id !== optimisticJobId));
     }
-  }, [findExistingTask, findReplacementArtifact, jobs, queueingKeySet, refreshRef]);
+  }, [findExistingTask, findReplacementArtifact, queueingKeySet, refreshRef, scopedJobs]);
 
   return (
     <div className="flex min-h-screen bg-background text-foreground">
@@ -425,9 +477,13 @@ export default function Dashboard() {
                 {activeTab === "Apps" && (
                   <ErrorBoundary>
                     <AppsView
-                      allCards={cards}
+                      allCards={scopedCards}
                       cards={filteredCards}
                       inventorySummary={inventorySummary}
+                      endpointOptions={endpointOptions}
+                      selectedEndpointId={selectedEndpointId}
+                      setSelectedEndpointId={setSelectedEndpointId}
+                      selectedEndpoint={selectedEndpoint}
                       search={search}
                       setSearch={handleSearchChange}
                       statusFilter={statusFilter}
@@ -456,8 +512,11 @@ export default function Dashboard() {
                 {activeTab === "Logs" && (
                   <ErrorBoundary>
                     <LogsView
-                      jobs={jobs}
+                      jobs={scopedJobs}
                       endpointsById={endpointById}
+                      endpointOptions={endpointOptions}
+                      selectedEndpointId={selectedEndpointId}
+                      setSelectedEndpointId={setSelectedEndpointId}
                       expandedLogs={expandedLogs}
                       setExpandedLogs={setExpandedLogs}
                     />

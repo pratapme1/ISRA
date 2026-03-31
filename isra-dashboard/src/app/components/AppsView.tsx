@@ -6,6 +6,7 @@ import { formatDate } from "../lib/utils";
 import { inventoryTaskKey } from "../lib/utils";
 import type {
   AppStatusFilter,
+  EndpointRecord,
   InventoryCard,
   InventoryItem,
   InventoryScopeFilter,
@@ -166,6 +167,10 @@ export function AppsView({
   allCards,
   cards,
   inventorySummary,
+  endpointOptions,
+  selectedEndpointId,
+  setSelectedEndpointId,
+  selectedEndpoint,
   search,
   setSearch,
   statusFilter,
@@ -193,6 +198,10 @@ export function AppsView({
     rootOwnedCount: number;
     attentionCount: number;
   };
+  endpointOptions: Array<{ value: string; label: string }>;
+  selectedEndpointId: string;
+  setSelectedEndpointId: (value: string) => void;
+  selectedEndpoint: EndpointRecord | null;
   search: string;
   setSearch: (value: string) => void;
   statusFilter: AppStatusFilter;
@@ -261,6 +270,11 @@ export function AppsView({
             Each card represents one logical app. Expand a card to inspect install source, scope, ownership,
             related traces, and removal activity.
           </p>
+          {selectedEndpoint && (
+            <p className="mt-2 text-sm text-textMuted">
+              Viewing inventory for <span className="font-medium text-foreground">{selectedEndpoint.hostname}</span>
+            </p>
+          )}
         </div>
         <div
           className={`inline-flex items-center gap-2 rounded-full px-3 py-2 text-sm font-medium ${
@@ -336,7 +350,7 @@ export function AppsView({
           </div>
         </div>
 
-        <div className="mt-4 grid gap-3 xl:grid-cols-[minmax(0,1.4fr)_repeat(3,minmax(190px,1fr))]">
+        <div className="mt-4 grid gap-3 xl:grid-cols-[minmax(0,1.2fr)_repeat(4,minmax(180px,1fr))]">
           <label className="relative block">
             <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-textFaint">Search</p>
             <Search className="pointer-events-none absolute left-4 top-[calc(50%+12px)] size-4 -translate-y-1/2 text-textFaint" />
@@ -347,6 +361,13 @@ export function AppsView({
               className="mt-2 w-full rounded-2xl border border-border bg-surfaceInset py-3 pl-11 pr-4 text-sm outline-none transition focus:border-brand"
             />
           </label>
+
+          <FilterSelect
+            label="Device"
+            value={selectedEndpointId}
+            options={endpointOptions}
+            onChange={setSelectedEndpointId}
+          />
 
           <FilterSelect
             label="Removal activity"
@@ -370,8 +391,13 @@ export function AppsView({
           />
         </div>
 
-        {(statusFilter !== "All" || scopeFilter !== "All installs" || sortMode !== "Recent") && (
+        {(selectedEndpointId !== "all" || statusFilter !== "All" || scopeFilter !== "All installs" || sortMode !== "Recent") && (
           <div className="mt-3 flex flex-wrap gap-2 text-sm text-textMuted">
+            {selectedEndpointId !== "all" && selectedEndpoint && (
+              <span className="inline-flex items-center rounded-full bg-surfaceInset px-3 py-1.5">
+                Device: {selectedEndpoint.hostname}
+              </span>
+            )}
             {statusFilter !== "All" && (
               <span className="inline-flex items-center rounded-full bg-surfaceInset px-3 py-1.5">
                 Removal: {statusOptions.find((option) => option.value === statusFilter)?.label}
