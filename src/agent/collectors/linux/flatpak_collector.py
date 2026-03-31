@@ -1,28 +1,19 @@
 import subprocess
-import os
 from datetime import datetime
 from typing import List
 
-from src.agent.collectors.base import Collector, RawDiscoveryRecord # type: ignore
+from src.agent.collectors.base import Collector, RawDiscoveryRecord, find_command # type: ignore
 
 class LinuxFlatpakCollector(Collector):
     def collector_id(self) -> str:
         return "linux_flatpak_collector"
 
     def is_available(self) -> bool:
-        for path in os.environ.get("PATH", "").split(os.pathsep):
-            if os.path.exists(os.path.join(path, "flatpak")):
-                return True
-        return False
+        return bool(find_command("flatpak"))
 
     def collect(self) -> List[RawDiscoveryRecord]:
         records: List[RawDiscoveryRecord] = []
-        flatpak_path = ""
-        for path in os.environ.get("PATH", "").split(os.pathsep):
-            check_path = os.path.join(path, "flatpak")
-            if os.path.exists(check_path):
-                flatpak_path = check_path
-                break
+        flatpak_path = find_command("flatpak") or ""
         
         if not flatpak_path:
             return records

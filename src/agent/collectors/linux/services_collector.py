@@ -1,28 +1,19 @@
 import subprocess
-import os
 from datetime import datetime
 from typing import List
 
-from src.agent.collectors.base import Collector, RawDiscoveryRecord # type: ignore
+from src.agent.collectors.base import Collector, RawDiscoveryRecord, find_command # type: ignore
 
 class LinuxServicesCollector(Collector):
     def collector_id(self) -> str:
         return "linux_systemd_services"
 
     def is_available(self) -> bool:
-        for path in os.environ.get("PATH", "").split(os.pathsep):
-            if os.path.exists(os.path.join(path, "systemctl")):
-                return True
-        return False
+        return bool(find_command("systemctl"))
 
     def collect(self) -> List[RawDiscoveryRecord]:
         records: List[RawDiscoveryRecord] = []
-        systemctl_path = ""
-        for path in os.environ.get("PATH", "").split(os.pathsep):
-            check_path = os.path.join(path, "systemctl")
-            if os.path.exists(check_path):
-                systemctl_path = check_path
-                break
+        systemctl_path = find_command("systemctl") or ""
         
         if not systemctl_path:
             return records

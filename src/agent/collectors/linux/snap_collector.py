@@ -1,30 +1,21 @@
 # pyre-ignore-all-errors
 # type: ignore
 import subprocess
-import os
 from datetime import datetime
 from typing import List
 
-from src.agent.collectors.base import Collector, RawDiscoveryRecord # type: ignore
+from src.agent.collectors.base import Collector, RawDiscoveryRecord, find_command # type: ignore
 
 class LinuxSnapCollector(Collector):
     def collector_id(self) -> str:
         return "linux_snap_collector"
 
     def is_available(self) -> bool:
-        for path in os.environ.get("PATH", "").split(os.pathsep):
-            if os.path.exists(os.path.join(path, "snap")):
-                return True
-        return False
+        return bool(find_command("snap"))
 
     def collect(self) -> List[RawDiscoveryRecord]:
         records: List[RawDiscoveryRecord] = []
-        snap_path = ""
-        for path in os.environ.get("PATH", "").split(os.pathsep):
-            check_path = os.path.join(path, "snap")
-            if os.path.exists(check_path):
-                snap_path = check_path
-                break
+        snap_path = find_command("snap") or ""
         
         if not snap_path:
             return records

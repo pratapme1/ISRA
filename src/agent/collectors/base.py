@@ -1,3 +1,5 @@
+import os
+import shutil
 from abc import ABC, abstractmethod
 from typing import List, Optional
 from dataclasses import dataclass
@@ -14,6 +16,14 @@ class RawDiscoveryRecord:
     install_type_hint: str      # Collector's best guess at install type
     raw_metadata: dict          # All additional fields collector captured
     collected_at: datetime
+
+
+DEFAULT_COMMAND_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+
+
+def find_command(command: str) -> Optional[str]:
+    search_path = os.environ.get("PATH") or DEFAULT_COMMAND_PATH
+    return shutil.which(command, path=search_path)
 
 class Collector(ABC):
     @abstractmethod

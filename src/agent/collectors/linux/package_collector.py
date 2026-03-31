@@ -1,9 +1,8 @@
 import subprocess
-import os
 from datetime import datetime
 from typing import List
 
-from src.agent.collectors.base import Collector, RawDiscoveryRecord # type: ignore
+from src.agent.collectors.base import Collector, RawDiscoveryRecord, find_command # type: ignore
 
 class LinuxPackageCollector(Collector):
     def collector_id(self) -> str:
@@ -11,39 +10,21 @@ class LinuxPackageCollector(Collector):
 
     def is_available(self) -> bool:
         """Check if dpkg, rpm, or pacman are available on this system."""
-        for path in os.environ.get("PATH", "").split(os.pathsep):
-            if os.path.exists(os.path.join(path, "dpkg")) or os.path.exists(os.path.join(path, "rpm")) or os.path.exists(os.path.join(path, "pacman")):
-                return True
-        return False
+        return any(find_command(command) for command in ("dpkg", "rpm", "pacman"))
 
     def collect(self) -> List[RawDiscoveryRecord]:
         records: List[RawDiscoveryRecord] = []
-        dpkg_path = ""
-        for path in os.environ.get("PATH", "").split(os.pathsep):
-            check_path = os.path.join(path, "dpkg-query")
-            if os.path.exists(check_path):
-                dpkg_path = check_path
-                break
+        dpkg_path = find_command("dpkg-query") or ""
         
         if dpkg_path:
             records.extend(self._collect_dpkg(dpkg_path))
             
-        rpm_path = ""
-        for path in os.environ.get("PATH", "").split(os.pathsep):
-            check_path = os.path.join(path, "rpm")
-            if os.path.exists(check_path):
-                rpm_path = check_path
-                break
+        rpm_path = find_command("rpm") or ""
                 
         if rpm_path:
             records.extend(self._collect_rpm(rpm_path))
 
-        pacman_path = ""
-        for path in os.environ.get("PATH", "").split(os.pathsep):
-            check_path = os.path.join(path, "pacman")
-            if os.path.exists(check_path):
-                pacman_path = check_path
-                break
+        pacman_path = find_command("pacman") or ""
                 
         if pacman_path:
             records.extend(self._collect_pacman(pacman_path))
