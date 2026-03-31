@@ -33,6 +33,17 @@ def collector_subprocess_env() -> dict[str, str]:
     env["PATH"] = env.get("PATH") or DEFAULT_COMMAND_PATH
     env.setdefault("LANG", DEFAULT_COMMAND_LOCALE)
     env.setdefault("LC_ALL", DEFAULT_COMMAND_LOCALE)
+    # PyInstaller adjusts dynamic-library lookup for the bundled runtime.
+    # External host binaries like rpm/systemctl must not inherit those paths.
+    original_ld_library_path = env.pop("LD_LIBRARY_PATH_ORIG", None)
+    if original_ld_library_path is not None:
+        env["LD_LIBRARY_PATH"] = original_ld_library_path
+    else:
+        env.pop("LD_LIBRARY_PATH", None)
+    env.pop("PYTHONHOME", None)
+    env.pop("PYTHONPATH", None)
+    env.pop("_PYI_APPLICATION_HOME_DIR", None)
+    env.pop("_MEIPASS2", None)
     return env
 
 
