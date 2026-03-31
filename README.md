@@ -67,6 +67,10 @@ Enterprise-grade software inventory and removal system. Scans endpoints for inst
 
 ## Quick Start
 
+Detailed packaged-agent runbook:
+
+- [`docs/linux-agent-deployment.md`](docs/linux-agent-deployment.md)
+
 ### 1. Supabase Setup
 
 Create a project at [supabase.com](https://supabase.com), then run `supabase_schema.sql` in the SQL editor.
