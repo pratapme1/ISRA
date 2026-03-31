@@ -131,7 +131,7 @@ class ControlPlaneSyncWorker:
         return None
 
     def _build_snapshot(self):
-        from src.api.server import get_all_raw_records
+        from src.agent.core.scanner import get_all_raw_records
         from src.agent.intelligence.inventory import build_inventory_snapshot
 
         raw = get_all_raw_records()
@@ -296,7 +296,7 @@ class ControlPlaneSyncWorker:
                 time.sleep(60)
 
     def poll_tasks_loop(self):
-        from src.api.server import get_all_raw_records
+        from src.agent.core.scanner import get_all_raw_records
         from src.agent.intelligence.inventory import find_inventory_target
         from src.agent.executor.planner import RemovalPlanner
         from src.agent.executor.runner import ActionExecutor

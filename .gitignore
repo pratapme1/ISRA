@@ -8,6 +8,8 @@ __pycache__/
 .env.*
 node_modules/
 *.log
+build/
+dist/
 
 # Secrets / local machine artefacts
 .test_machine_id

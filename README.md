@@ -42,6 +42,11 @@ Enterprise-grade software inventory and removal system. Scans endpoints for inst
 │       │   ├── normalizer.py      # Artifact name normalisation
 │       │   └── policy.py          # Protected-software policy engine
 │       └── models.py              # Shared data models
+├── packaging/                     # Packaged Linux agent assets
+│   ├── pyinstaller/               # Agent binary build spec
+│   ├── systemd/                   # Packaged service unit
+│   └── scripts/                   # Package install hooks
+├── scripts/                       # Local build helpers for packaged agent
 ├── isra-dashboard/                # Next.js 16 dashboard (deploy to Vercel)
 │   └── src/app/
 │       ├── api/control/
@@ -52,7 +57,9 @@ Enterprise-grade software inventory and removal system. Scans endpoints for inst
 │       └── page.tsx
 ├── supabase_schema.sql            # Run once in Supabase SQL editor
 ├── requirements.txt               # Python dependencies
-├── run_daemon.py                  # Agent entry point
+├── run_daemon.py                  # Legacy source deployment entry point
+├── run_agent.py                   # Agent-only runtime entry point
+├── install-agent-oracle.sh        # Agent-only source installer for Oracle Linux
 ├── install-daemon.sh              # Production install script
 ├── isra-agent.service             # systemd unit (agent)
 └── isra-dashboard.service         # systemd unit (dashboard)
@@ -84,7 +91,44 @@ Enable Realtime for the `isra.removal_tasks` table in Supabase → Database → 
 
 4. Deploy
 
-### 3. Agent — Install on Endpoint
+### 3. Agent — Packaged Linux Install
+
+Packaged installs are the recommended production path for Linux endpoints. The build pipeline produces:
+
+- `.deb` packages for Debian/Ubuntu-family systems
+- `.rpm` packages for Oracle/RHEL/Rocky/Alma-family systems
+
+Build locally:
+
+```bash
+python3 -m pip install -r requirements.txt -r requirements-build.txt
+
+scripts/build-agent-package.sh deb amd64 0.1.0
+scripts/build-agent-package.sh rpm amd64 0.1.0
+```
+
+Install on the target machine:
+
+```bash
+# Debian / Ubuntu
+sudo dpkg -i isra-agent_<version>_<arch>.deb
+
+# Oracle / RHEL / Rocky / Alma
+sudo rpm -Uvh isra-agent-<version>-1.<arch>.rpm
+```
+
+Then configure and start the packaged agent:
+
+```bash
+sudo cp /etc/isra-agent.env.example /etc/isra-agent.env
+sudoedit /etc/isra-agent.env
+sudo systemctl enable --now isra-agent
+sudo journalctl -u isra-agent -f
+```
+
+### 4. Agent — Legacy Source Install on Endpoint
+
+Use this only if you are not using the packaged Linux agent yet.
 
 ```bash
 git clone <this-repo>
@@ -103,7 +147,7 @@ The install script:
 - Builds and installs the Next.js dashboard as a systemd service (optional, if self-hosting)
 - Starts both services on boot
 
-### 4. Environment File (`.env`)
+### 5. Environment File (`.env`)
 
 ```env
 SUPABASE_URL=https://your-project.supabase.co
@@ -132,6 +176,7 @@ ISRA_PRODUCTION=1
 - Pushes inventory to Supabase (`isra.inventory` table)
 - Items confirmed gone after a removal are marked `status = removed` and hidden from the dashboard
 - Protected software (kernel, systemd, libc, etc.) is blocked by the policy engine and cannot be queued for removal
+- Packaged Linux agent installs use `systemd` + `/etc/isra-agent.env`; source installs still use the repo-root `.env`
 
 ## Security Notes
 

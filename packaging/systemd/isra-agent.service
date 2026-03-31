@@ -1,0 +1,19 @@
+[Unit]
+Description=ISRA Agent
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/var/lib/isra
+EnvironmentFile=/etc/isra-agent.env
+ExecStart=/usr/bin/isra-agent
+StateDirectory=isra
+Restart=always
+RestartSec=10
+TimeoutStopSec=20
+KillMode=control-group
+
+[Install]
+WantedBy=multi-user.target

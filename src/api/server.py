@@ -39,16 +39,7 @@ try:
 except ImportError:
     pass
 
-from src.agent.collectors.linux.binary_collector import LinuxManualBinaryCollector
-from src.agent.collectors.linux.cargo_collector import LinuxCargoCollector
-from src.agent.collectors.linux.cron_collector import LinuxCronCollector
-from src.agent.collectors.linux.desktop_collector import LinuxDesktopCollector
-from src.agent.collectors.linux.flatpak_collector import LinuxFlatpakCollector
-from src.agent.collectors.linux.npm_collector import LinuxNpmCollector
-from src.agent.collectors.linux.package_collector import LinuxPackageCollector
-from src.agent.collectors.linux.pip_collector import LinuxPipCollector
-from src.agent.collectors.linux.services_collector import LinuxServicesCollector
-from src.agent.collectors.linux.snap_collector import LinuxSnapCollector
+from src.agent.core.scanner import get_all_raw_records
 from src.agent.intelligence.inventory import build_inventory_snapshot, find_inventory_target
 from src.agent.intelligence.llm_client import LLMIntrospectionClient
 from src.agent.intelligence.policy import SafetyPolicyEngine
@@ -942,41 +933,6 @@ def serve_json_file(path: str) -> str:
 @app.get("/", response_class=HTMLResponse)
 def serve_dashboard():
     return serve_json_file(os.path.join(static_dir, "index.html"))
-
-
-def get_all_raw_records():
-    """Pools telemetry across all active system sensors."""
-    _scan_logger = logging.getLogger("isra.scan")
-    _scan_logger.info("Starting OS-wide software artifact scan...")
-    collectors = [
-        LinuxPackageCollector(),
-        LinuxSnapCollector(),
-        LinuxFlatpakCollector(),
-        LinuxManualBinaryCollector(),
-        LinuxDesktopCollector(),
-        LinuxServicesCollector(),
-        LinuxCronCollector(),
-        LinuxPipCollector(),
-        LinuxNpmCollector(),
-        LinuxCargoCollector(),
-    ]
-    raw = []
-    for collector in collectors:
-        try:
-            name = collector.__class__.__name__
-            if collector.is_available():
-                _scan_logger.info("Running %s...", name)
-                items = collector.collect()
-                _scan_logger.info("%s found %d items.", name, len(items))
-                raw.extend(items)
-            else:
-                _scan_logger.debug("%s skipped (not available).", name)
-        except Exception as error:
-            _scan_logger.error("Critical failure in %s: %s", collector.__class__.__name__, error)
-
-    _scan_logger.info("Completed scan. Total artifacts found: %d", len(raw))
-    return raw
-
 
 @app.get("/api/discover/{target}")
 def api_discover_target(target: str):
