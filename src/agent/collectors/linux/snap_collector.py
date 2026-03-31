@@ -1,12 +1,15 @@
 # pyre-ignore-all-errors
 # type: ignore
-import subprocess
+import logging
 from datetime import datetime
 from typing import List
 
-from src.agent.collectors.base import Collector, RawDiscoveryRecord, find_command # type: ignore
+from src.agent.collectors.base import Collector, RawDiscoveryRecord, find_command, run_collector_subprocess # type: ignore
 
 class LinuxSnapCollector(Collector):
+    def __init__(self) -> None:
+        self.logger = logging.getLogger("isra.scan")
+
     def collector_id(self) -> str:
         return "linux_snap_collector"
 
@@ -21,7 +24,7 @@ class LinuxSnapCollector(Collector):
             return records
 
         try:
-            result = subprocess.run([snap_path, "list"], capture_output=True, text=True, check=True)
+            result = run_collector_subprocess([snap_path, "list"], check=True)
             lines = result.stdout.strip().split('\n')
             if len(lines) <= 1:
                 return records
@@ -49,7 +52,7 @@ class LinuxSnapCollector(Collector):
                         collected_at=datetime.utcnow()
                     )
                     records.append(record)
-        except Exception:
-            pass
+        except Exception as error:
+            self.logger.warning("LinuxSnapCollector scan failed: %s", error)
             
         return records

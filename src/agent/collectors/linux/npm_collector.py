@@ -1,30 +1,28 @@
-import subprocess
 import json
 import os
 from typing import List
 from datetime import datetime
+import logging
 
 # pyre-ignore-all-errors
 # type: ignore
 from src.agent.collectors.base import RawDiscoveryRecord
-from src.agent.collectors.base import Collector
+from src.agent.collectors.base import Collector, find_command, run_collector_subprocess
 
 class LinuxNpmCollector(Collector):
     """Discovers global node_modules managed by NPM."""
+
+    def __init__(self) -> None:
+        self.logger = logging.getLogger("isra.scan")
     
     def collector_id(self) -> str:
         return "linux_npm_collector"
         
     def is_available(self) -> bool:
-        try:
-            # We explicitly check for npm access without killing performance
-            subprocess.run(["npm", "--version"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            return True
-        except Exception:
-            return False
+        return bool(find_command("npm"))
 
     def _read_json(self, command: List[str]) -> dict:
-        result = subprocess.run(command, capture_output=True, text=True, check=True)
+        result = run_collector_subprocess(command, check=True)
         return json.loads(result.stdout)
 
     def _publisher_from_package_json(self, package_json: dict) -> str | None:
@@ -54,10 +52,13 @@ class LinuxNpmCollector(Collector):
     def collect(self) -> List[RawDiscoveryRecord]:
         records = []
         try:
-            payload = self._read_json(["npm", "list", "-g", "--depth=0", "--json"])
+            npm_path = find_command("npm")
+            if not npm_path:
+                return records
+            payload = self._read_json([npm_path, "list", "-g", "--depth=0", "--json"])
             dependencies = payload.get("dependencies", {})
-            root_path = subprocess.check_output(["npm", "root", "-g"], text=True).strip()
-            prefix_path = subprocess.check_output(["npm", "prefix", "-g"], text=True).strip()
+            root_path = run_collector_subprocess([npm_path, "root", "-g"], check=True).stdout.strip()
+            prefix_path = run_collector_subprocess([npm_path, "prefix", "-g"], check=True).stdout.strip()
             bin_dir = os.path.join(prefix_path, "bin")
             
             for name, metadata in dependencies.items():
@@ -99,7 +100,7 @@ class LinuxNpmCollector(Collector):
                     },
                     collected_at=datetime.utcnow()
                 ))
-        except Exception:
-            pass
+        except Exception as error:
+            self.logger.warning("LinuxNpmCollector scan failed: %s", error)
             
         return records

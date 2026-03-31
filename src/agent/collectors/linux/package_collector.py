@@ -1,10 +1,13 @@
-import subprocess
+import logging
 from datetime import datetime
 from typing import List
 
-from src.agent.collectors.base import Collector, RawDiscoveryRecord, find_command # type: ignore
+from src.agent.collectors.base import Collector, RawDiscoveryRecord, find_command, run_collector_subprocess # type: ignore
 
 class LinuxPackageCollector(Collector):
+    def __init__(self) -> None:
+        self.logger = logging.getLogger("isra.scan")
+
     def collector_id(self) -> str:
         return "linux_package_collector"
 
@@ -35,9 +38,9 @@ class LinuxPackageCollector(Collector):
         records = []
         try:
             # format: Name\tVersion\tStatus\tSize\tMaintainer
-            result = subprocess.run(
+            result = run_collector_subprocess(
                 [dpkg_path, "-W", "-f=${Package}\\t${Version}\\t${Status}\\t${Installed-Size}\\t${Maintainer}\\n"],
-                capture_output=True, text=True, check=True
+                check=True,
             )
             for line in result.stdout.strip().split('\n'):
                 if not line.strip(): continue
@@ -67,16 +70,16 @@ class LinuxPackageCollector(Collector):
                         collected_at=datetime.utcnow()
                     )
                     records.append(record)
-        except Exception:
-            pass
+        except Exception as error:
+            self.logger.warning("LinuxPackageCollector dpkg scan failed: %s", error)
         return records
         
     def _collect_rpm(self, rpm_path: str) -> List[RawDiscoveryRecord]:
         records = []
         try:
-            result = subprocess.run(
+            result = run_collector_subprocess(
                 [rpm_path, "-qa", "--queryformat", "%{NAME}\\t%{VERSION}-%{RELEASE}\\t%{INSTALLTIME}\\t%{PACKAGER}\\t%{SIZE}\\n"],
-                capture_output=True, text=True, check=True
+                check=True,
             )
             for line in result.stdout.strip().split('\n'):
                 if not line.strip(): continue
@@ -104,16 +107,16 @@ class LinuxPackageCollector(Collector):
                         collected_at=datetime.utcnow()
                     )
                     records.append(record)
-        except Exception:
-            pass
+        except Exception as error:
+            self.logger.warning("LinuxPackageCollector rpm scan failed: %s", error)
         return records
 
     def _collect_pacman(self, pacman_path: str) -> List[RawDiscoveryRecord]:
         records = []
         try:
-            result = subprocess.run(
+            result = run_collector_subprocess(
                 [pacman_path, "-Q"],
-                capture_output=True, text=True, check=True
+                check=True,
             )
             for line in result.stdout.strip().split('\n'):
                 if not line.strip(): continue
@@ -136,6 +139,6 @@ class LinuxPackageCollector(Collector):
                         collected_at=datetime.utcnow()
                     )
                     records.append(record)
-        except Exception:
-            pass
+        except Exception as error:
+            self.logger.warning("LinuxPackageCollector pacman scan failed: %s", error)
         return records

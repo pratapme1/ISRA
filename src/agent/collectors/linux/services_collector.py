@@ -1,10 +1,13 @@
-import subprocess
+import logging
 from datetime import datetime
 from typing import List
 
-from src.agent.collectors.base import Collector, RawDiscoveryRecord, find_command # type: ignore
+from src.agent.collectors.base import Collector, RawDiscoveryRecord, find_command, run_collector_subprocess # type: ignore
 
 class LinuxServicesCollector(Collector):
+    def __init__(self) -> None:
+        self.logger = logging.getLogger("isra.scan")
+
     def collector_id(self) -> str:
         return "linux_systemd_services"
 
@@ -20,9 +23,9 @@ class LinuxServicesCollector(Collector):
 
         try:
             # Get all loaded services
-            result = subprocess.run(
+            result = run_collector_subprocess(
                 [systemctl_path, "list-units", "--type=service", "--state=loaded", "--no-pager", "--no-legend", "--plain"],
-                capture_output=True, text=True, check=True
+                check=True,
             )
             for line in result.stdout.strip().split('\n'):
                 if not line.strip(): continue
@@ -39,9 +42,9 @@ class LinuxServicesCollector(Collector):
                 # We need the ExecStart path to find the real binary
                 exec_start = ""
                 try:
-                    show_res = subprocess.run(
+                    show_res = run_collector_subprocess(
                         [systemctl_path, "show", unit_name, "-p", "ExecStart", "--value"],
-                        capture_output=True, text=True, check=True
+                        check=True,
                     )
                     exec_start_out = show_res.stdout.strip()
                     if exec_start_out and exec_start_out.startswith("{ path="):
@@ -73,7 +76,7 @@ class LinuxServicesCollector(Collector):
                     collected_at=datetime.utcnow()
                 )
                 records.append(record)
-        except Exception:
-            pass
+        except Exception as error:
+            self.logger.warning("LinuxServicesCollector scan failed: %s", error)
             
         return records

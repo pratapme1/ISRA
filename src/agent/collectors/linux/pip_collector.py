@@ -1,32 +1,33 @@
-import subprocess
 import json
 import importlib.metadata as metadata
 from typing import List
 from datetime import datetime
+import logging
 
 # pyre-ignore-all-errors
 # type: ignore
 from src.agent.collectors.base import RawDiscoveryRecord
-from src.agent.collectors.base import Collector
+from src.agent.collectors.base import Collector, find_command, run_collector_subprocess
 
 class LinuxPipCollector(Collector):
     """Discovers global and environment-level python packages utilizing native pip json outputting."""
+
+    def __init__(self) -> None:
+        self.logger = logging.getLogger("isra.scan")
     
     def collector_id(self) -> str:
         return "linux_pip_collector"
         
     def is_available(self) -> bool:
-        try:
-            subprocess.run(["pip", "--version"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            return True
-        except Exception:
-            return False
+        return bool(find_command("pip"))
 
     def collect(self) -> List[RawDiscoveryRecord]:
         records = []
         try:
-            result = subprocess.run(["pip", "list", "--format=json", "--disable-pip-version-check"], 
-                                    capture_output=True, text=True, check=True)
+            pip_path = find_command("pip")
+            if not pip_path:
+                return records
+            result = run_collector_subprocess([pip_path, "list", "--format=json", "--disable-pip-version-check"], check=True)
             packages = json.loads(result.stdout)
             
             for pkg in packages:
@@ -66,7 +67,7 @@ class LinuxPipCollector(Collector):
                         },
                         collected_at=datetime.utcnow()
                     ))
-        except Exception:
-            pass
+        except Exception as error:
+            self.logger.warning("LinuxPipCollector scan failed: %s", error)
             
         return records

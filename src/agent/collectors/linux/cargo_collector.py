@@ -1,17 +1,20 @@
-import subprocess
 import re
 import os
 import glob
 from typing import List
 from datetime import datetime
+import logging
 
 # pyre-ignore-all-errors
 # type: ignore
 from src.agent.collectors.base import RawDiscoveryRecord
-from src.agent.collectors.base import Collector
+from src.agent.collectors.base import Collector, find_command, run_collector_subprocess
 
 class LinuxCargoCollector(Collector):
     """Discovers Rust packages managed globally by Cargo."""
+
+    def __init__(self) -> None:
+        self.logger = logging.getLogger("isra.scan")
 
     def _binary_path_for(self, name: str) -> str | None:
         candidate_patterns = [
@@ -28,17 +31,15 @@ class LinuxCargoCollector(Collector):
         return "linux_cargo_collector"
         
     def is_available(self) -> bool:
-        try:
-            # Check availability gracefully without triggering rustup downloads
-            subprocess.run(["cargo", "--version"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            return True
-        except Exception:
-            return False
+        return bool(find_command("cargo"))
 
     def collect(self) -> List[RawDiscoveryRecord]:
         records = []
         try:
-            result = subprocess.run(["cargo", "install", "--list"], capture_output=True, text=True, check=True)
+            cargo_path = find_command("cargo")
+            if not cargo_path:
+                return records
+            result = run_collector_subprocess([cargo_path, "install", "--list"], check=True)
             lines = result.stdout.splitlines()
             
             for line in lines:
@@ -63,7 +64,7 @@ class LinuxCargoCollector(Collector):
                             },
                             collected_at=datetime.utcnow()
                         ))
-        except Exception:
-            pass
+        except Exception as error:
+            self.logger.warning("LinuxCargoCollector scan failed: %s", error)
             
         return records
