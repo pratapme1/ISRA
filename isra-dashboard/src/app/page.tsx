@@ -346,6 +346,8 @@ export default function Dashboard() {
   const handleUninstall = useCallback(async (item: InventoryItem) => {
     const itemKey = inventoryTaskKey(item);
     const optimisticJobId = `optimistic-${itemKey}`;
+    const clearOptimisticJob = () =>
+      setJobs((current) => current.filter((job) => job.id !== optimisticJobId));
     const activeJob = scopedJobs.find(
       (job) =>
         job.endpoint_id === item.endpoint_id &&
@@ -389,6 +391,7 @@ export default function Dashboard() {
         });
 
       const response = await queueRequest(item);
+      clearOptimisticJob();
       upsertJob(response.task);
       await refreshRef.current?.();
       setErrorMessage(null);
@@ -413,6 +416,7 @@ export default function Dashboard() {
               issuer: "Admin Dashboard",
             }),
           });
+          clearOptimisticJob();
           upsertJob(retryResponse.task);
           await refreshRef.current?.();
           return;
