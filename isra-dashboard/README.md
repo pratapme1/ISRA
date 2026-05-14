@@ -1,36 +1,79 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# ISRA Dashboard
 
-## Getting Started
+Next.js 16 dashboard for the ISRA control plane. It provides the Apps, Fleet, and Logs views used to monitor endpoint inventory and queue controlled software removals.
 
-First, run the development server:
+## Current Version
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+- Package: `isra-dashboard`
+- Version: `0.1.0`
+- Current repo state: `v0.1.0-6-gd44d77c`
+
+## Runtime Model
+
+The dashboard has two data paths:
+
+1. Server-side Next.js API routes proxy authenticated requests to the FastAPI control plane.
+2. The browser subscribes to Supabase Realtime for `isra.removal_tasks` changes using the public anon key.
+
+The dashboard does not write to Supabase directly and does not expose the Supabase service role key.
+
+```mermaid
+flowchart LR
+    Browser["Browser UI"] --> Next["Next.js App Router"]
+    Next --> Proxy["/api/control/* proxy routes"]
+    Proxy --> Control["FastAPI control plane"]
+    Browser -. "Supabase Realtime" .-> Supabase[("isra.removal_tasks")]
+    Control <--> Supabase
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Features
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+- Apps view with search, endpoint filter, install-scope filter, status filter, and sorting.
+- Fleet view with endpoint status and sync metadata.
+- Logs view with removal history and expandable execution timelines.
+- Snapshot polling from `/api/control/snapshot`.
+- Faster polling while active jobs exist.
+- Page Visibility API support to avoid hidden-tab polling.
+- Supabase Realtime updates for removal task row changes.
+- Server-sent event streaming for live task events.
+- Optimistic removal jobs that are collapsed when the persisted task arrives.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Development
 
-## Learn More
+```bash
+cd isra-dashboard
+npm install
+npm run dev
+```
 
-To learn more about Next.js, take a look at the following resources:
+Open `http://localhost:3000`.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Build And Lint
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```bash
+npm run lint
+npm run build
+```
 
-## Deploy on Vercel
+## Environment Variables
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```env
+CONTROL_PLANE_URL=http://127.0.0.1:8000
+CONTROL_PLANE_VIEWER_TOKEN=dev-viewer-token
+CONTROL_PLANE_OPERATOR_TOKEN=dev-operator-token
+NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+In production, do not use development tokens. The proxy helper refuses missing or development tokens when `NODE_ENV=production` or `VERCEL_ENV=production`.
+
+## Key Files
+
+- `src/app/page.tsx` - main dashboard state controller.
+- `src/app/hooks/useSnapshot.ts` - snapshot polling and validation.
+- `src/app/hooks/useSupabaseRealtime.ts` - Supabase Realtime subscription.
+- `src/app/hooks/useJobEvents.ts` - persisted and live job timeline events.
+- `src/app/lib/jobs.ts` - job merge and optimistic duplicate collapse.
+- `src/app/api/control/_lib.ts` - control-plane proxy helpers and token handling.
+
+For full system documentation, see the root [README.md](../README.md), [technical document](../docs/technical-document.md), [architecture document](../docs/architecture.md), and [visual architecture demo](../docs/isra-demo-architecture.html).

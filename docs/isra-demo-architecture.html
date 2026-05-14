@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ISRA - Visual Architecture and Flow</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#090a0f;
+  --panel:#101219;
+  --panel2:#151823;
+  --text:#ece9df;
+  --muted:#8d8a82;
+  --dim:#57554f;
+  --line:rgba(255,255,255,.09);
+  --blue:#378add;
+  --green:#1d9e75;
+  --gold:#c9a84c;
+  --red:#e24b4a;
+  --coral:#d85a30;
+  --violet:#9b7cf3;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  min-height:100vh;
+  background:
+    radial-gradient(circle at 18% 0%,rgba(55,138,221,.12),transparent 34%),
+    radial-gradient(circle at 88% 18%,rgba(29,158,117,.10),transparent 30%),
+    linear-gradient(180deg,#090a0f 0%,#0c0d13 55%,#08090d 100%);
+  color:var(--text);
+  font-family:Inter,system-ui,sans-serif;
+  padding:34px 22px 52px;
+}
+.wrap{max-width:1180px;margin:0 auto}
+.hero{display:grid;grid-template-columns:1.15fr .85fr;gap:22px;align-items:stretch;margin-bottom:24px}
+.hero-main,.hero-meta,.panel{
+  background:linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.025));
+  border:1px solid var(--line);
+  box-shadow:0 22px 60px rgba(0,0,0,.24);
+  backdrop-filter:blur(14px);
+}
+.hero-main{border-radius:18px;padding:30px}
+.hero-meta{border-radius:18px;padding:24px}
+.eyebrow{font:500 11px/1 JetBrains Mono,monospace;letter-spacing:2px;text-transform:uppercase;color:var(--gold);margin-bottom:12px}
+h1{font-size:38px;line-height:1.05;font-weight:300;letter-spacing:3px;text-transform:uppercase;color:#f1df9a;margin-bottom:12px}
+.subtitle{max-width:760px;color:#b9b5aa;font-size:15px;line-height:1.7}
+.meta-grid{display:grid;gap:10px;margin-top:18px}
+.meta-row{display:flex;align-items:center;gap:10px;padding:11px 12px;border:1px solid rgba(255,255,255,.07);border-radius:10px;background:rgba(255,255,255,.025)}
+.meta-row i{font-size:18px;color:var(--gold)}
+.meta-row span{font:500 11px/1.4 JetBrains Mono,monospace;color:#c9c5b9}
+.legend{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.chip{display:inline-flex;align-items:center;gap:7px;border:1px solid rgba(255,255,255,.08);border-radius:999px;padding:7px 10px;font:500 11px/1 JetBrains Mono,monospace;color:#bfbab0}
+.dot{width:7px;height:7px;border-radius:50%}
+.section-title{display:flex;align-items:center;gap:10px;margin:34px 0 14px}
+.section-title i{font-size:22px;color:var(--gold)}
+.section-title h2{font-size:18px;font-weight:500;letter-spacing:.5px}
+.section-note{font-size:12px;color:var(--muted);margin-left:auto;font-family:JetBrains Mono,monospace}
+.architecture{display:grid;gap:16px}
+.layer{
+  position:relative;
+  border:1px solid var(--line);
+  border-radius:18px;
+  padding:18px;
+  background:rgba(255,255,255,.028);
+  overflow:hidden;
+}
+.layer:before{content:"";position:absolute;inset:0;border-radius:18px;pointer-events:none}
+.layer.blue:before{box-shadow:inset 0 0 0 1px rgba(55,138,221,.18)}
+.layer.green:before{box-shadow:inset 0 0 0 1px rgba(29,158,117,.18)}
+.layer.gold:before{box-shadow:inset 0 0 0 1px rgba(201,168,76,.18)}
+.layer.violet:before{box-shadow:inset 0 0 0 1px rgba(155,124,243,.18)}
+.layer-head{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.iconbox{width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:21px}
+.blue .iconbox{background:rgba(55,138,221,.13);color:var(--blue)}
+.green .iconbox{background:rgba(29,158,117,.13);color:var(--green)}
+.gold .iconbox{background:rgba(201,168,76,.14);color:var(--gold)}
+.violet .iconbox{background:rgba(155,124,243,.13);color:var(--violet)}
+.layer-name{font-size:17px;font-weight:600}
+.layer-tech{margin-left:auto;font:500 11px/1 JetBrains Mono,monospace;color:var(--dim);letter-spacing:.5px}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.card{
+  min-height:116px;
+  border:1px solid rgba(255,255,255,.07);
+  border-radius:12px;
+  padding:14px;
+  background:rgba(255,255,255,.03);
+}
+.card i{font-size:22px;margin-bottom:9px;display:block}
+.card h3{font-size:13px;font-weight:600;margin-bottom:5px}
+.card p{font-size:11px;line-height:1.5;color:var(--muted)}
+.card .tag{display:inline-block;margin-top:10px;padding:4px 8px;border-radius:999px;background:rgba(255,255,255,.05);font:500 10px/1 JetBrains Mono,monospace;color:#aaa69d}
+.blue .card i{color:var(--blue)}
+.green .card i{color:var(--green)}
+.gold .card i{color:var(--gold)}
+.violet .card i{color:var(--violet)}
+.connector{height:54px;display:flex;align-items:center;justify-content:center;gap:12px;color:var(--dim);font:500 11px/1 JetBrains Mono,monospace}
+.flow-track{position:relative;width:160px;height:2px;background:rgba(255,255,255,.08);overflow:hidden;border-radius:2px}
+.flow-track:before{content:"";position:absolute;top:0;width:42px;height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,var(--gold),transparent);animation:slide 1.6s linear infinite}
+.flow-track.blue:before{background:linear-gradient(90deg,transparent,var(--blue),transparent)}
+.flow-track.green:before{background:linear-gradient(90deg,transparent,var(--green),transparent)}
+@keyframes slide{from{left:-42px}to{left:160px}}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.panel{border-radius:18px;padding:20px}
+.panel-head{display:flex;align-items:center;gap:10px;margin-bottom:18px}
+.panel-head i{font-size:22px;color:var(--gold)}
+.panel-head h2{font-size:17px;font-weight:600}
+.timeline{display:grid;gap:10px}
+.step{display:grid;grid-template-columns:38px 1fr;gap:12px;align-items:start;position:relative}
+.step:not(:last-child):after{content:"";position:absolute;left:18px;top:38px;width:2px;height:calc(100% - 20px);background:rgba(255,255,255,.08)}
+.num{width:38px;height:38px;border-radius:12px;border:1px solid rgba(255,255,255,.10);display:flex;align-items:center;justify-content:center;font:600 12px/1 JetBrains Mono,monospace;background:rgba(255,255,255,.04);color:var(--gold);z-index:1}
+.step-body{border:1px solid rgba(255,255,255,.07);border-radius:12px;padding:12px;background:rgba(255,255,255,.025)}
+.step-body h3{font-size:13px;font-weight:600;margin-bottom:5px}
+.step-body p{font-size:11px;line-height:1.5;color:var(--muted)}
+.pipeline{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;align-items:stretch}
+.pipe-step{position:relative;border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:14px 12px;background:rgba(255,255,255,.03);min-height:120px}
+.pipe-step:not(:last-child):after{content:"";position:absolute;right:-11px;top:50%;width:12px;height:2px;background:var(--gold)}
+.pipe-step i{font-size:25px;color:var(--gold);margin-bottom:9px;display:block}
+.pipe-step h3{font-size:13px;margin-bottom:5px}
+.pipe-step p{font-size:11px;color:var(--muted);line-height:1.5}
+.matrix{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+.matrix-card{border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:15px;background:rgba(255,255,255,.03)}
+.matrix-card h3{font-size:13px;margin-bottom:10px;display:flex;align-items:center;gap:8px}
+.matrix-card h3 i{color:var(--gold)}
+.matrix-card ul{list-style:none;display:grid;gap:8px}
+.matrix-card li{font-size:11px;color:var(--muted);line-height:1.4;display:flex;gap:8px}
+.matrix-card li:before{content:"";width:5px;height:5px;border-radius:50%;background:var(--gold);margin-top:5px;flex:0 0 auto}
+.footer{margin-top:34px;text-align:center;color:#4f4c46;font:500 11px/1.5 JetBrains Mono,monospace;letter-spacing:.7px}
+@media (max-width:980px){
+  .hero,.split{grid-template-columns:1fr}
+  .cards{grid-template-columns:repeat(2,1fr)}
+  .pipeline,.matrix{grid-template-columns:1fr}
+  .pipe-step:not(:last-child):after{display:none}
+}
+@media (max-width:620px){
+  body{padding:20px 12px 40px}
+  h1{font-size:28px}
+  .cards{grid-template-columns:1fr}
+  .layer-tech,.section-note{display:none}
+}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <section class="hero">
+    <div class="hero-main">
+      <div class="eyebrow">Intelligent Software Removal Agent</div>
+      <h1>ISRA Visual Architecture</h1>
+      <p class="subtitle">A fleet control system that discovers installed software, syncs normalized inventory, queues operator-approved removals, executes locally on the endpoint, streams progress, verifies absence, and hides removed artifacts immediately.</p>
+      <div class="legend">
+        <span class="chip"><span class="dot" style="background:var(--blue)"></span>Dashboard</span>
+        <span class="chip"><span class="dot" style="background:var(--violet)"></span>Control plane</span>
+        <span class="chip"><span class="dot" style="background:var(--green)"></span>Supabase</span>
+        <span class="chip"><span class="dot" style="background:var(--gold)"></span>Agent</span>
+      </div>
+    </div>
+    <aside class="hero-meta">
+      <div class="eyebrow">Current git implementation</div>
+      <div class="meta-grid">
+        <div class="meta-row"><i class="ti ti-tag"></i><span>release tag: v0.1.0</span></div>
+        <div class="meta-row"><i class="ti ti-git-commit"></i><span>branch state: v0.1.0-6-gd44d77c</span></div>
+        <div class="meta-row"><i class="ti ti-package"></i><span>dashboard package: 0.1.0</span></div>
+        <div class="meta-row"><i class="ti ti-shield-check"></i><span>latest: duplicate optimistic jobs collapsed</span></div>
+      </div>
+    </aside>
+  </section>
+
+  <div class="section-title">
+    <i class="ti ti-layers-intersect"></i>
+    <h2>Layered System Architecture</h2>
+    <span class="section-note">demo view</span>
+  </div>
+
+  <section class="architecture">
+    <div class="layer blue">
+      <div class="layer-head">
+        <div class="iconbox"><i class="ti ti-device-desktop-analytics"></i></div>
+        <div class="layer-name">Dashboard</div>
+        <div class="layer-tech">Next.js 16 / App Router / Vercel-ready</div>
+      </div>
+      <div class="cards">
+        <div class="card"><i class="ti ti-apps"></i><h3>Apps</h3><p>Active inventory grouped by endpoint, normalized name, and ownership.</p><span class="tag">filters + sort</span></div>
+        <div class="card"><i class="ti ti-server-2"></i><h3>Fleet</h3><p>Endpoint heartbeat, sync state, artifact count, and last seen status.</p><span class="tag">endpoint health</span></div>
+        <div class="card"><i class="ti ti-list-details"></i><h3>Logs</h3><p>Removal history with persisted and live execution timelines.</p><span class="tag">job events</span></div>
+        <div class="card"><i class="ti ti-route"></i><h3>Proxy routes</h3><p>Server-side viewer/operator calls to the FastAPI control plane.</p><span class="tag">/api/control/*</span></div>
+      </div>
+    </div>
+
+    <div class="connector"><div class="flow-track blue"></div><span>snapshot polling / SSE events / Supabase Realtime</span><div class="flow-track green"></div></div>
+
+    <div class="layer violet">
+      <div class="layer-head">
+        <div class="iconbox"><i class="ti ti-cloud-cog"></i></div>
+        <div class="layer-name">Control Plane</div>
+        <div class="layer-tech">FastAPI / token roles / leases / cache</div>
+      </div>
+      <div class="cards">
+        <div class="card"><i class="ti ti-key"></i><h3>Auth</h3><p>Viewer, operator, approver, admin tokens plus agent shared key.</p><span class="tag">production guard</span></div>
+        <div class="card"><i class="ti ti-database-search"></i><h3>Snapshot API</h3><p>Reads inventory, endpoints, jobs, and live worker status in parallel.</p><span class="tag">cached reads</span></div>
+        <div class="card"><i class="ti ti-subtask"></i><h3>Task queue</h3><p>Pending/executing/succeeded/failed jobs with duplicate detection.</p><span class="tag">removal_tasks</span></div>
+        <div class="card"><i class="ti ti-broadcast"></i><h3>Events</h3><p>Live task events via SSE and persisted event reconstruction.</p><span class="tag">timeline</span></div>
+      </div>
+    </div>
+
+    <div class="connector"><div class="flow-track green"></div><span>service role REST writes / anon-key realtime reads</span><div class="flow-track green"></div></div>
+
+    <div class="layer green">
+      <div class="layer-head">
+        <div class="iconbox"><i class="ti ti-database"></i></div>
+        <div class="layer-name">Supabase</div>
+        <div class="layer-tech">PostgreSQL / schema isra / RLS / Realtime</div>
+      </div>
+      <div class="cards">
+        <div class="card"><i class="ti ti-cpu"></i><h3>endpoints</h3><p>Registered machines, heartbeat, artifact count, and sync lifecycle.</p><span class="tag">isra.endpoints</span></div>
+        <div class="card"><i class="ti ti-package"></i><h3>inventory</h3><p>Present/removed artifacts by endpoint and stable artifact ID.</p><span class="tag">isra.inventory</span></div>
+        <div class="card"><i class="ti ti-list-check"></i><h3>removal_tasks</h3><p>Queue, lease, execution result, and serialized job events.</p><span class="tag">isra.removal_tasks</span></div>
+        <div class="card"><i class="ti ti-antenna-bars-5"></i><h3>Realtime</h3><p>Dashboard receives task row changes without direct writes.</p><span class="tag">postgres_changes</span></div>
+      </div>
+    </div>
+
+    <div class="connector"><div class="flow-track"></div><span>heartbeat + inventory upload / claim jobs + complete tasks</span><div class="flow-track"></div></div>
+
+    <div class="layer gold">
+      <div class="layer-head">
+        <div class="iconbox"><i class="ti ti-robot"></i></div>
+        <div class="layer-name">ISRA Agent</div>
+        <div class="layer-tech">Python / systemd / deb + rpm / Linux endpoint</div>
+      </div>
+      <div class="cards">
+        <div class="card"><i class="ti ti-radar-2"></i><h3>Collectors</h3><p>apt, rpm, pacman, snap, flatpak, pip, npm, cargo, desktop, services, cron, binaries.</p><span class="tag">scanner.py</span></div>
+        <div class="card"><i class="ti ti-brain"></i><h3>Intelligence</h3><p>Normalizer, stable IDs, ownership mapping, visible parent/component grouping.</p><span class="tag">inventory.py</span></div>
+        <div class="card"><i class="ti ti-shield-lock"></i><h3>Policy</h3><p>Protected OS keywords block critical software before command planning.</p><span class="tag">policy.py</span></div>
+        <div class="card"><i class="ti ti-player-play"></i><h3>Executor</h3><p>Planner, sanitized runner, live output, verifier, and post-removal sync.</p><span class="tag">executor/*</span></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="section-title">
+    <i class="ti ti-arrows-shuffle"></i>
+    <h2>Operational Flows</h2>
+    <span class="section-note">what to show in demo</span>
+  </div>
+
+  <section class="split">
+    <div class="panel">
+      <div class="panel-head"><i class="ti ti-refresh"></i><h2>Inventory Sync</h2></div>
+      <div class="timeline">
+        <div class="step"><div class="num">01</div><div class="step-body"><h3>Heartbeat</h3><p>Agent registers or updates endpoint status and receives refresh-pending state.</p></div></div>
+        <div class="step"><div class="num">02</div><div class="step-body"><h3>Discovery</h3><p>Collectors scan OS package managers, user tools, desktop entries, services, cron, and binaries.</p></div></div>
+        <div class="step"><div class="num">03</div><div class="step-body"><h3>Normalize</h3><p>Raw records become stable software artifacts with owner/component relationships.</p></div></div>
+        <div class="step"><div class="num">04</div><div class="step-body"><h3>Upsert</h3><p>Control plane upserts present artifacts and marks missing prior artifacts as removed.</p></div></div>
+        <div class="step"><div class="num">05</div><div class="step-body"><h3>Dashboard</h3><p>Snapshot polling shows active inventory and latest endpoint sync metadata.</p></div></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head"><i class="ti ti-trash"></i><h2>Removal Job</h2></div>
+      <div class="timeline">
+        <div class="step"><div class="num">01</div><div class="step-body"><h3>Queue</h3><p>Operator queues removal; the dashboard shows an optimistic job while the request is in flight.</p></div></div>
+        <div class="step"><div class="num">02</div><div class="step-body"><h3>De-duplicate</h3><p>Control plane returns an existing active task or inserts a new pending task.</p></div></div>
+        <div class="step"><div class="num">03</div><div class="step-body"><h3>Claim</h3><p>Agent claims the task with a lease token and re-scans local state for the target.</p></div></div>
+        <div class="step"><div class="num">04</div><div class="step-body"><h3>Execute</h3><p>Policy, planner, sanitized runner, and verifier emit live events to the timeline.</p></div></div>
+        <div class="step"><div class="num">05</div><div class="step-body"><h3>Complete</h3><p>Successful tasks mark the artifact and owned components removed immediately.</p></div></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="section-title">
+    <i class="ti ti-git-merge"></i>
+    <h2>Executor Pipeline</h2>
+    <span class="section-note">local endpoint action path</span>
+  </div>
+
+  <section class="panel">
+    <div class="pipeline">
+      <div class="pipe-step"><i class="ti ti-search"></i><h3>Resolve</h3><p>Agent performs a fresh local sweep and resolves by artifact ID/name.</p></div>
+      <div class="pipe-step"><i class="ti ti-shield"></i><h3>Policy</h3><p>Protected OS keywords stop critical removals before a plan exists.</p></div>
+      <div class="pipe-step"><i class="ti ti-clipboard-list"></i><h3>Plan</h3><p>Install type selects apt, rpm, pacman, snap, flatpak, pip, npm, cargo, or file removal.</p></div>
+      <div class="pipe-step"><i class="ti ti-terminal"></i><h3>Run</h3><p>Commands run without shell expansion and with a secrets-free child environment.</p></div>
+      <div class="pipe-step"><i class="ti ti-circle-check"></i><h3>Verify</h3><p>Package manager or path checks prove the target is absent or flag follow-up.</p></div>
+    </div>
+  </section>
+
+  <div class="section-title">
+    <i class="ti ti-lock-check"></i>
+    <h2>Safety and Demo Proof Points</h2>
+    <span class="section-note">talk track</span>
+  </div>
+
+  <section class="matrix">
+    <div class="matrix-card">
+      <h3><i class="ti ti-shield-lock"></i>Safety</h3>
+      <ul>
+        <li>Operator queues removal; the agent executes only claimed tasks.</li>
+        <li>Critical OS keywords are blocked by policy before planning.</li>
+        <li>Task completion requires the current lease token.</li>
+      </ul>
+    </div>
+    <div class="matrix-card">
+      <h3><i class="ti ti-eye-check"></i>Observability</h3>
+      <ul>
+        <li>Fleet view shows endpoint sync status and artifact counts.</li>
+        <li>Logs view shows queued, claimed, policy, plan, step output, verification, and completion events.</li>
+        <li>Completed task timelines are persisted in `log_output`.</li>
+      </ul>
+    </div>
+    <div class="matrix-card">
+      <h3><i class="ti ti-bolt"></i>Latest Changes</h3>
+      <ul>
+        <li>Optimistic duplicate jobs collapse when real tasks arrive.</li>
+        <li>Endpoint-scoped Apps and Logs views make demos fleet-aware.</li>
+        <li>Runner child processes receive sanitized environment variables.</li>
+      </ul>
+    </div>
+  </section>
+
+  <div class="footer">ISRA v0.1.0 / current branch v0.1.0-6-gd44d77c / github.com/pratapme1/ISRA</div>
+</main>
+</body>
+</html>
