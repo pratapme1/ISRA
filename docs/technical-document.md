@@ -2,6 +2,8 @@
 
 This document describes the current implementation on `main` at `d44d77c` (`v0.1.0-6-gd44d77c`). It is written for engineering handoff, demo preparation, and production deployment review.
 
+For custom domain and plain Postgres migration planning, see [custom-url-postgres-migration.md](custom-url-postgres-migration.md).
+
 ## 1. Product Scope
 
 ISRA is an endpoint software inventory and controlled removal system for Linux machines. The platform answers four operational questions:

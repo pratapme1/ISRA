@@ -1,6 +1,6 @@
 # ISRA System Architecture
 
-This root document is a short entry point. The detailed, current architecture is maintained in [docs/architecture.md](docs/architecture.md), the demo-ready diagrams are in [docs/flow-diagram.md](docs/flow-diagram.md), and the visual HTML demo is [docs/isra-demo-architecture.html](docs/isra-demo-architecture.html).
+This root document is a short entry point. The detailed, current architecture is maintained in [docs/architecture.md](docs/architecture.md), the demo-ready diagrams are in [docs/flow-diagram.md](docs/flow-diagram.md), the visual HTML demo is [docs/isra-demo-architecture.html](docs/isra-demo-architecture.html), and custom URL/Postgres migration planning is in [docs/custom-url-postgres-migration.md](docs/custom-url-postgres-migration.md).
 
 ## Current Architecture
 

@@ -399,5 +399,6 @@ Some diagnostics require Linux package managers, systemd, sudo, or a configured 
 - [Architecture document](docs/architecture.md)
 - [Flow diagrams](docs/flow-diagram.md)
 - [Visual architecture demo](docs/isra-demo-architecture.html)
+- [Custom URL and Postgres migration runbook](docs/custom-url-postgres-migration.md)
 - [Linux agent deployment runbook](docs/linux-agent-deployment.md)
 - [HTML architecture visual](isra_flow.html)

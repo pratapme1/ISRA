@@ -2,7 +2,7 @@
 
 This architecture document reflects the current implementation on `main` at `d44d77c`.
 
-For a more visual demo page in the same style as the original HTML reference, open [isra-demo-architecture.html](isra-demo-architecture.html).
+For a more visual demo page in the same style as the original HTML reference, open [isra-demo-architecture.html](isra-demo-architecture.html). For custom domain and plain Postgres migration planning, use [custom-url-postgres-migration.md](custom-url-postgres-migration.md).
 
 ## 1. Architecture Goals
 
